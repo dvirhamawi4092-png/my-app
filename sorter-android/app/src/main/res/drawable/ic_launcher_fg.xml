@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- three stacked folders -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFD43B"
+        android:pathData="M30,36h16l4,5h28v10H30z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M30,46h48v8H30z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M30,57h48v8H30z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M30,68h48v6H30z" />
+</vector>
