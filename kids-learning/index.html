@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>גן הלמידה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=Secular+One&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, cheerful, big and simple – made for 4–6 year olds and the adult beside them.
+   IDEA: a kindergarten activity board – thick rounded picture cards you tap like wooden blocks.
+   PICTURE: a seesaw with a big elephant and a tiny mouse (opposites!) under a sun, on a grassy hill.
+   COLOUR and TYPE: sunny yellow ground, sky blue support, coral accent; Secular One titles, Varela Round body.
+   LAYOUT: hero band with title + seesaw, two giant game cards; games take the whole board with a star track on top. */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fff4c7,#14262b);--sun:light-dark(#ffd23f,#e9b824);--sky:light-dark(#3bb3ff,#2a8fd1);
+ --coral:light-dark(#ff5d73,#ff6f82);--grass:light-dark(#6cc551,#3f8f35);--ink:light-dark(#2b2118,#fdf3d6);
+ --card:light-dark(#ffffff,#1f363c);--soft:light-dark(#fff9e3,#183036);--edge:light-dark(#2b2118,#0a1517);
+ --ok:#2fbf71;--muted:light-dark(#6b5d4b,#b9c9c4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Varela Round",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Secular One","Varela Round",sans-serif;font-weight:400;line-height:1.05;text-wrap:balance;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:4px solid var(--sky);outline-offset:3px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,14px)}
+.hero{background:var(--sun);border-bottom:6px solid var(--edge);overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:20px;padding-block:24px 0}
+.hero h1{font-size:clamp(40px,7vw,64px);color:var(--edge)}
+.hero p{font-size:19px;margin:12px 0 22px;max-width:30ch;color:#3a2c1a}
+.back-home{display:inline-block;margin-top:14px;color:#3a2c1a;font-size:15px}
+.hero svg{width:100%;height:auto;display:block}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;padding-block:32px 40px}
+.game-card{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:18px;text-align:start;
+ background:var(--card);border:4px solid var(--edge);border-radius:28px;padding:22px;box-shadow:0 8px 0 var(--edge);transition:transform .15s}
+.game-card:hover{transform:translateY(-4px)}.game-card:active{transform:translateY(4px);box-shadow:0 4px 0 var(--edge)}
+.game-card .pic{font-size:54px;line-height:1;background:var(--soft);border-radius:20px;padding:12px 14px;white-space:nowrap}
+.game-card h2{font-size:32px}.game-card p{margin:6px 0 0;color:var(--muted)}
+.game-card.opp .pic{background:#d8f0ff}.game-card.odd .pic{background:#ffe0e5}
+.best{color:var(--muted);font-size:15px;margin-top:6px}
+.tips{background:var(--soft);border:3px dashed var(--muted);border-radius:22px;padding:18px 22px;margin-bottom:40px}
+.tips h3{font-size:22px;margin-bottom:6px}.tips ul{margin:0;padding-inline-start:20px}
+/* game board */
+.board{padding-block:20px 40px}
+.topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.btn{border:4px solid var(--edge);border-radius:999px;background:var(--card);padding:8px 18px;min-height:52px;font-size:18px;box-shadow:0 4px 0 var(--edge)}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--edge)}
+.btn.big{background:var(--coral);color:#fff;font-size:24px;padding:12px 30px}
+.track{display:flex;gap:4px;flex:1;justify-content:center;flex-wrap:wrap;font-size:26px}
+.track span{filter:grayscale(1);opacity:.35;transition:.3s}.track span.on{filter:none;opacity:1;transform:scale(1.15)}
+.track span.now{opacity:.8;filter:none;animation:pulse 1s infinite alternate}
+.ask{display:flex;align-items:center;justify-content:center;gap:14px;margin:22px 0 10px;text-align:center;flex-wrap:wrap}
+.ask h2{font-size:clamp(28px,5vw,42px)}
+.say{width:58px;height:58px;border-radius:50%;border:4px solid var(--edge);background:var(--sky);font-size:26px;box-shadow:0 4px 0 var(--edge);flex:none}
+.prompt{margin:8px auto 22px;width:max-content;max-width:100%;background:var(--card);border:4px solid var(--edge);border-radius:28px;padding:14px 34px;text-align:center;box-shadow:0 6px 0 var(--edge)}
+.prompt .e{font-size:clamp(70px,14vw,110px);line-height:1.1}.prompt .w{font-size:30px;font-family:"Secular One",sans-serif}
+.choices{display:grid;gap:18px;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));max-width:820px;margin:0 auto}
+.choice{background:var(--card);border:4px solid var(--edge);border-radius:26px;padding:16px 8px;box-shadow:0 7px 0 var(--edge);
+ display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .12s,background .2s}
+.choice .e{font-size:clamp(54px,11vw,92px);line-height:1.1}.choice .w{font-size:24px;font-family:"Secular One",sans-serif}
+.choice:hover{transform:translateY(-3px)}
+.choice.right{background:var(--ok);color:#fff;animation:hop .5s}
+.choice.wrong{background:#ffd0d6;color:#2b2118;animation:shake .4s;opacity:.6}
+.choice:disabled{cursor:default}
+.feedback{min-height:64px;text-align:center;font-size:26px;margin-top:22px;font-family:"Secular One",sans-serif}
+.feedback.good{color:var(--ok)}.feedback .note{display:block;font-family:"Varela Round",sans-serif;font-size:19px;color:var(--muted)}
+.next{display:flex;justify-content:center;margin-top:8px}
+.end{text-align:center;padding:30px 0}
+.end .stars{font-size:clamp(44px,9vw,70px);letter-spacing:4px;margin:16px 0}
+.end h2{font-size:clamp(34px,6vw,52px)}.end p{font-size:20px}
+.end .row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:20px}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.confetti i{position:absolute;top:-20px;width:12px;height:18px;border-radius:3px;animation:fall 2.2s linear forwards}
+@keyframes hop{40%{transform:translateY(-16px) scale(1.06)}}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@keyframes pulse{to{transform:scale(1.2)}}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+@keyframes tilt{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(-4deg)}}
+.seesaw{transform-origin:240px 214px;animation:tilt 4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:700px){.hero .wrap{grid-template-columns:1fr;text-align:center}.hero p{margin-inline:auto}.games{grid-template-columns:1fr}}
+@media(max-width:520px){.choices{gap:10px}.choice{padding:10px 4px;border-radius:20px}.choice .w{font-size:19px}.prompt{padding:10px 22px}
+ .game-card{grid-template-columns:1fr;text-align:center;justify-items:center}.track{font-size:20px}}
+[hidden]{display:none!important}
+body.playing .hero{display:none}
+</style>
+</head>
+<body>
+<header class="hero">
+ <div class="wrap">
+  <div>
+   <h1>גן הלמידה</h1>
+   <p>משחקים קטנים לילדים גדולים: מוצאים הפכים ומגלים מי יוצא דופן. כל שאלה גם נקראת בקול 🔊</p>
+   <a class="back-home" href="../">→ לכל האפליקציות</a>
+  </div>
+  <svg viewBox="0 0 480 260" role="img" aria-label="נדנדה: פיל גדול בצד אחד ועכבר קטן בצד השני">
+   <circle cx="400" cy="58" r="34" fill="#fff3a6"/><circle cx="400" cy="58" r="24" fill="#ffb627"/>
+   <g fill="#fff" opacity=".9"><ellipse cx="110" cy="50" rx="46" ry="16"/><ellipse cx="140" cy="40" rx="30" ry="16"/><ellipse cx="280" cy="80" rx="34" ry="11"/></g>
+   <path d="M-10 260 Q240 170 490 260Z" fill="#6cc551"/><path d="M-10 260 Q240 200 490 260Z" fill="#58b043"/>
+   <path d="M215 250 L240 210 L265 250Z" fill="#ff5d73" stroke="#2b2118" stroke-width="5" stroke-linejoin="round"/>
+   <g class="seesaw">
+    <rect x="40" y="206" width="400" height="16" rx="8" fill="#3bb3ff" stroke="#2b2118" stroke-width="5"/>
+    <text x="110" y="200" font-size="96" text-anchor="middle">🐘</text>
+    <text x="385" y="200" font-size="38" text-anchor="middle">🐭</text>
+   </g>
+  </svg>
+ </div>
+</header>
+
+<main class="wrap">
+ <section id="home">
+  <div class="games">
+   <button class="game-card opp" data-go="opposites">
+    <span class="pic" aria-hidden="true">☀️🌙</span>
+    <span><h2>הפכים</h2><p>גדול או קטן? חם או קר? בוחרים את ההפך!</p><span class="best" id="best-opposites"></span></span>
+   </button>
+   <button class="game-card odd" data-go="odd">
+    <span class="pic" aria-hidden="true">🍎🍌🚗</span>
+    <span><h2>יוצא דופן</h2><p>מי לא שייך לקבוצה? מוצאים את השונה!</p><span class="best" id="best-odd"></span></span>
+   </button>
+  </div>
+  <div class="tips">
+   <h3>להורים ולגננות</h3>
+   <ul>
+    <li>כל סבב כולל 10 שאלות. כוכב ⭐ מתקבל על תשובה נכונה בניסיון הראשון.</li>
+    <li>לוחצים על 🔊 כדי לשמוע את השאלה שוב. אחרי כל תשובה מופיע הסבר קצר – כדאי לדבר עליו יחד.</li>
+    <li>ביוצא דופן שאלו את הילד: "למה הוא לא שייך?" – זה החלק החשוב בתרגול.</li>
+   </ul>
+  </div>
+ </section>
+
+ <section id="game" class="board" hidden>
+  <div class="topbar">
+   <button class="btn" id="home-btn">🏠 בית</button>
+   <div class="track" id="track" aria-label="התקדמות"></div>
+  </div>
+  <div id="play">
+   <div class="ask"><h2 id="question"></h2><button class="say" id="say" aria-label="הקראת השאלה">🔊</button></div>
+   <div class="prompt" id="prompt"></div>
+   <div class="choices" id="choices"></div>
+   <div class="feedback" id="feedback" aria-live="polite"></div>
+   <div class="next"><button class="btn big" id="next" hidden>הלאה ←</button></div>
+  </div>
+  <div class="end" id="end" hidden></div>
+ </section>
+</main>
+<div class="confetti" id="confetti"></div>
+
+<script>
+{
+const OPP=[
+ [['🐘','גדול'],['🐭','קטן']],[['🔥','חם'],['⛄','קר']],[['☀️','יום'],['🌙','לילה']],
+ [['😀','שמח'],['😢','עצוב']],[['🐆','מהר'],['🐢','לאט']],[['🦒','גבוה'],['🐧','נמוך']],
+ [['⏰','ער'],['😴','ישן']],[['📖','פתוח'],['📕','סגור']],[['🔋','מלא'],['🪫','ריק']],
+ [['⬆️','למעלה'],['⬇️','למטה']],[['🏋️','כבד'],['🪶','קל']],[['📢','רועש'],['🤫','שקט']],
+ [['🌧️','רטוב'],['🏜️','יבש']],[['🍪🍪🍪','הרבה'],['🍪','מעט']],[['🧔','מבוגר'],['👶','תינוק']],
+ [['🛁','נקי'],['🐷','מלוכלך']],[['🏠','בפנים'],['🌳','בחוץ']]
+];
+const CATS=[
+ {n:'פירות',it:[['🍎','תפוח'],['🍌','בננה'],['🍇','ענבים'],['🍓','תות'],['🍐','אגס'],['🍊','תפוז'],['🍉','אבטיח']]},
+ {n:'חיות',it:[['🐶','כלב'],['🐱','חתול'],['🐰','ארנב'],['🐮','פרה'],['🐷','חזיר'],['🐸','צפרדע'],['🦁','אריה']]},
+ {n:'כלי תחבורה',it:[['🚗','מכונית'],['🚌','אוטובוס'],['🚲','אופניים'],['✈️','מטוס'],['🚂','רכבת'],['🚀','חללית'],['⛵','סירה']]},
+ {n:'בגדים',it:[['👕','חולצה'],['👖','מכנסיים'],['👗','שמלה'],['🧦','גרביים'],['🧢','כובע'],['🧤','כפפות']]},
+ {n:'ירקות',it:[['🥕','גזר'],['🥒','מלפפון'],['🍅','עגבנייה'],['🥦','ברוקולי'],['🌽','תירס'],['🥔','תפוח אדמה']]},
+ {n:'כלי נגינה',it:[['🎸','גיטרה'],['🥁','תוף'],['🎹','פסנתר'],['🎺','חצוצרה'],['🎻','כינור']]},
+ {n:'חיות ים',it:[['🐟','דג'],['🐙','תמנון'],['🐳','לווייתן'],['🦀','סרטן'],['🐬','דולפין']]},
+ {n:'כלי עבודה',it:[['🔨','פטיש'],['🪚','מסור'],['🔧','מפתח ברגים'],['🪛','מברג']]},
+ {n:'ממתקים',it:[['🍭','סוכרייה'],['🍩','סופגנייה'],['🍦','גלידה'],['🍫','שוקולד'],['🧁','קאפקייק']]}
+];
+const ROUND=10,PRAISE=['כל הכבוד!','מצוין!','יפה מאוד!','אלופים!','נהדר!','בדיוק!'];
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const store={get(k){try{return +localStorage.getItem('kl-'+k)||0}catch(e){return 0}},set(k,v){try{localStorage.setItem('kl-'+k,v)}catch(e){}}};
+
+/* sound */
+let ac;
+function tone(fs,dur=.13,type='sine'){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+ fs.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*dur;o.type=type;o.frequency.value=f;
+ g.gain.setValueAtTime(.18,t);g.gain.exponentialRampToValueAtTime(.001,t+dur*1.6);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+dur*1.7)})}catch(e){}}
+const yay=()=>tone([523,659,784,1047]),oops=()=>tone([300,220],.16,'triangle'),tap=()=>tone([660],.06);
+function speak(t){try{const s=window.speechSynthesis;if(!s)return;s.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='he-IL';u.rate=.85;
+ const v=s.getVoices().find(v=>/^he|iw/i.test(v.lang));if(v)u.voice=v;s.speak(u)}catch(e){}}
+function confetti(n=60){const box=$('confetti'),cols=['#ff5d73','#3bb3ff','#ffd23f','#6cc551','#b06cff'];
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ box.innerHTML=Array.from({length:n},()=>`<i style="left:${rnd(100)}%;background:${pick(cols)};animation-delay:${Math.random()*.6}s;animation-duration:${1.6+Math.random()}s"></i>`).join('');
+ setTimeout(()=>box.innerHTML='',3000)}
+
+/* question builders */
+function oppQ(){const p=pick(OPP),flip=rnd(2),a=p[flip],b=p[1-flip];
+ const others=shuffle(OPP.filter(x=>x!==p)).slice(0,2).map(x=>x[rnd(2)]);
+ return{q:`מה ההפך של ${a[1]}?`,say:`מה ההפך של ${a[1]}?`,prompt:a,opts:shuffle([b,...others]),ans:b,
+  why:`${a[1]} ו${b[1]} הם הפכים`}}
+function oddQ(){const [A,B]=shuffle(CATS),three=shuffle(A.it).slice(0,3),odd=pick(B.it);
+ return{q:'מי יוצא דופן?',say:'מי לא שייך? מצאו את יוצא הדופן',prompt:null,opts:shuffle([...three,odd]),ans:odd,
+  why:`${three.map(x=>x[1]).join(', ')} – ${A.n}. ${odd[1]} – מקבוצה אחרת: ${B.n}`}}
+
+let mode,qs,i,stars,tries,cur;
+function start(m){mode=m;i=0;stars=0;qs=[];const seen=new Set();
+ while(qs.length<ROUND){const q=m==='opposites'?oppQ():oddQ();const key=q.ans[1]+(q.prompt?q.prompt[1]:'');if(seen.has(key))continue;seen.add(key);qs.push(q)}
+ document.body.classList.add('playing');$('home').hidden=true;$('game').hidden=false;$('play').hidden=false;$('end').hidden=true;
+ if(location.hash!=='#'+m)history.replaceState(null,'','#'+m);
+ window.scrollTo(0,0);show()}
+function track(){$('track').innerHTML=qs.map((q,k)=>`<span class="${k<i?(q.star?'on':''):k===i?'now':''}">⭐</span>`).join('')}
+function show(){cur=qs[i];tries=0;track();
+ $('question').textContent=cur.q;
+ const pr=$('prompt');pr.hidden=!cur.prompt;
+ if(cur.prompt)pr.innerHTML=`<div class="e">${cur.prompt[0]}</div><div class="w">${cur.prompt[1]}</div>`;
+ const ch=$('choices');ch.style.setProperty('--n',cur.opts.length===4&&innerWidth<520?2:cur.opts.length);
+ ch.innerHTML=cur.opts.map((o,k)=>`<button class="choice" data-k="${k}" aria-label="${o[1]}"><span class="e">${o[0]}</span><span class="w">${o[1]}</span></button>`).join('');
+ $('feedback').innerHTML='';$('feedback').className='feedback';$('next').hidden=true;
+ speak(cur.say)}
+function choose(btn){const o=cur.opts[+btn.dataset.k];tries++;
+ if(o===cur.ans){btn.classList.add('right');cur.star=tries===1;if(cur.star)stars++;
+  document.querySelectorAll('.choice').forEach(b=>b.disabled=true);
+  const w=pick(PRAISE);$('feedback').className='feedback good';
+  $('feedback').innerHTML=`${w} ${cur.star?'⭐':''}<span class="note">${cur.why}</span>`;
+  yay();speak(w+' '+cur.why);if(cur.star)confetti(30);
+  $('next').hidden=false;$('next').textContent=i===ROUND-1?'סיום 🏁':'הלאה ←';$('next').focus({preventScroll:true})}
+ else{btn.classList.add('wrong');btn.disabled=true;oops();
+  $('feedback').className='feedback';$('feedback').innerHTML=`כמעט! נסו שוב 💪<span class="note">${o[1]} – זו לא התשובה</span>`;speak('כמעט! נסו שוב')}}
+function finish(){i=ROUND;track();$('play').hidden=true;const e=$('end');e.hidden=false;
+ const best=Math.max(store.get(mode),stars);store.set(mode,best);
+ const title=stars>=9?'וואו! אלופי הגן!':stars>=6?'עבודה נהדרת!':'יופי של אימון!';
+ e.innerHTML=`<h2>${title}</h2><div class="stars">${'⭐'.repeat(stars)||'🌱'}</div>
+  <p>אספתם ${stars} כוכבים מתוך ${ROUND}${best>stars?` · השיא שלכם: ${best}`:stars===best&&stars>0?' · שיא חדש! 🏆':''}</p>
+  <div class="row"><button class="btn big" data-go="${mode}">שוב! 🔁</button>
+  <button class="btn" data-go="${mode==='opposites'?'odd':'opposites'}">${mode==='opposites'?'🍎🍌🚗 ליוצא דופן':'☀️🌙 להפכים'}</button>
+  <button class="btn" id="end-home">🏠 בית</button></div>`;
+ confetti(90);yay();speak(title+` אספתם ${stars} כוכבים`)}
+function home(){if(window.speechSynthesis)speechSynthesis.cancel();document.body.classList.remove('playing');$('game').hidden=true;$('home').hidden=false;
+ if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+ $('best-opposites').textContent=store.get('opposites')?`השיא שלך: ${store.get('opposites')} ⭐`:'';
+ $('best-odd').textContent=store.get('odd')?`השיא שלך: ${store.get('odd')} ⭐`:''}
+
+document.addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;
+ if(t.dataset.go){tap();start(t.dataset.go)}
+ else if(t.classList.contains('choice')&&!t.disabled)choose(t);
+ else if(t.id==='next'){i++;i<ROUND?show():finish()}
+ else if(t.id==='say')speak(cur.say)
+ else if(t.id==='home-btn'||t.id==='end-home'){tap();home()}});
+addEventListener('hashchange',()=>{const h=location.hash.slice(1);h==='opposites'||h==='odd'?start(h):home()});
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{};
+const h0=location.hash.slice(1);h0==='opposites'||h0==='odd'?start(h0):home();
+}
+</script>
+</body>
+</html>
