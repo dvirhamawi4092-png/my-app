@@ -38,6 +38,24 @@ button:focus-visible,a:focus-visible{outline:4px solid var(--sky);outline-offset
 .game-card .pic{font-size:54px;line-height:1;background:var(--soft);border-radius:20px;padding:12px 14px;white-space:nowrap}
 .game-card h2{font-size:32px}.game-card p{margin:6px 0 0;color:var(--muted)}
 .game-card.opp .pic{background:#d8f0ff}.game-card.odd .pic{background:#ffe0e5}
+.game-card.shp .pic{background:#e9ddff}.game-card.siz .pic{background:#dff5d3}
+.game-card .pic small{font-size:.5em}
+/* level picker */
+.lv-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:20px}
+.lv-head h2{font-size:clamp(32px,6vw,46px);flex:1}
+.lv-head .pic{font-size:46px;white-space:nowrap}.lv-head .pic small{font-size:.5em}
+.lvls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding-block:24px 40px}
+.level{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;background:var(--card);border:4px solid var(--edge);
+ border-radius:28px;padding:20px 14px;box-shadow:0 8px 0 var(--edge);transition:transform .15s}
+.level:hover{transform:translateY(-4px)}.level:active{transform:translateY(4px);box-shadow:0 4px 0 var(--edge)}
+.level .ic{font-size:60px;line-height:1;width:96px;height:96px;display:grid;place-items:center;border-radius:50%}
+.level:nth-child(1) .ic{background:#dff5d3}.level:nth-child(2) .ic{background:#fff0b3}.level:nth-child(3) .ic{background:#ffd9df}
+.level h3{font-size:30px}.level p{margin:0 0 6px;color:var(--muted);font-size:16px}
+.level .dots{font-size:17px}
+.chip{border:3px solid var(--edge);border-radius:999px;padding:4px 14px;background:var(--soft);font-size:17px;white-space:nowrap}
+.choices.hidelabels .w{visibility:hidden}
+.choice .e{min-height:1.15em;display:flex;align-items:center;justify-content:center}
+.choice svg,.prompt svg{display:block}
 .best{color:var(--muted);font-size:15px;margin-top:6px}
 .tips{background:var(--soft);border:3px dashed var(--muted);border-radius:22px;padding:18px 22px;margin-bottom:40px}
 .tips h3{font-size:22px;margin-bottom:6px}.tips ul{margin:0;padding-inline-start:20px}
@@ -79,7 +97,9 @@ button:focus-visible,a:focus-visible{outline:4px solid var(--sky);outline-offset
 @keyframes tilt{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(-4deg)}}
 .seesaw{transform-origin:240px 214px;animation:tilt 4s ease-in-out infinite}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media(max-width:700px){.hero .wrap{grid-template-columns:1fr;text-align:center}.hero p{margin-inline:auto}.games{grid-template-columns:1fr}}
+@media(max-width:700px){.hero .wrap{grid-template-columns:1fr;text-align:center}.hero p{margin-inline:auto}.games,.lvls{grid-template-columns:1fr}
+ .level{flex-direction:row;text-align:start;gap:16px}.level .ic{width:76px;height:76px;font-size:44px;flex:none}}
+@media(max-width:620px){.track{order:3;flex-basis:100%;font-size:22px}.chip{margin-inline-start:auto}}
 @media(max-width:520px){.choices{gap:10px}.choice{padding:10px 4px;border-radius:20px}.choice .w{font-size:19px}.prompt{padding:10px 22px}
  .game-card{grid-template-columns:1fr;text-align:center;justify-items:center}.track{font-size:20px}}
 [hidden]{display:none!important}
@@ -91,7 +111,7 @@ body.playing .hero{display:none}
  <div class="wrap">
   <div>
    <h1>גן הלמידה</h1>
-   <p>משחקים קטנים לילדים גדולים: מוצאים הפכים ומגלים מי יוצא דופן. כל שאלה גם נקראת בקול 🔊</p>
+   <p>ארבעה משחקים לילדי הגן: הפכים, יוצא דופן, צבעים וצורות, גדול וקטן – כל אחד בשלוש רמות, מהקל אל הקשה. כל שאלה גם נקראת בקול 🔊</p>
    <a class="back-home" href="../">→ לכל האפליקציות</a>
   </div>
   <svg viewBox="0 0 480 260" role="img" aria-label="נדנדה: פיל גדול בצד אחד ועכבר קטן בצד השני">
@@ -119,10 +139,19 @@ body.playing .hero{display:none}
     <span class="pic" aria-hidden="true">🍎🍌🚗</span>
     <span><h2>יוצא דופן</h2><p>מי לא שייך לקבוצה? מוצאים את השונה!</p><span class="best" id="best-odd"></span></span>
    </button>
+   <button class="game-card shp" data-go="shapes">
+    <span class="pic" aria-hidden="true">🔴🟦🔺</span>
+    <span><h2>צבעים וצורות</h2><p>איפה העיגול? איפה הצבע הצהוב? ובסוף – המשולש הכחול!</p><span class="best" id="best-shapes"></span></span>
+   </button>
+   <button class="game-card siz" data-go="size">
+    <span class="pic" aria-hidden="true">🎈<small>🎈</small></span>
+    <span><h2>גדול וקטן</h2><p>מי הגדול ומי הקטן? ומי הכי גדול במציאות?</p><span class="best" id="best-size"></span></span>
+   </button>
   </div>
   <div class="tips">
    <h3>להורים ולגננות</h3>
    <ul>
+    <li>לכל משחק שלוש רמות: 🐣 קל, 🐥 בינוני ו-🦉 קשה. כדאי להתחיל בקל, ואחרי 7 כוכבים ומעלה לעבור לרמה הבאה.</li>
     <li>כל סבב כולל 10 שאלות. כוכב ⭐ מתקבל על תשובה נכונה בניסיון הראשון.</li>
     <li>לוחצים על 🔊 כדי לשמוע את השאלה שוב. אחרי כל תשובה מופיע הסבר קצר – כדאי לדבר עליו יחד.</li>
     <li>ביוצא דופן שאלו את הילד: "למה הוא לא שייך?" – זה החלק החשוב בתרגול.</li>
@@ -130,9 +159,14 @@ body.playing .hero{display:none}
   </div>
  </section>
 
+ <section id="levels" hidden>
+  <div class="lv-head"><button class="btn" id="lv-home">🏠 בית</button><span class="pic" id="lv-pic" aria-hidden="true"></span><h2 id="lv-title"></h2></div>
+  <div class="lvls" id="lvls"></div>
+ </section>
+
  <section id="game" class="board" hidden>
   <div class="topbar">
-   <button class="btn" id="home-btn">🏠 בית</button>
+   <button class="btn" id="home-btn">🏠 בית</button><button class="btn" id="lv-btn">🔙 רמות</button><span class="chip" id="lv-chip"></span>
    <div class="track" id="track" aria-label="התקדמות"></div>
   </div>
   <div id="play">
@@ -149,32 +183,62 @@ body.playing .hero{display:none}
 
 <script>
 {
+/* ---------- data ---------- */
+// [picture, word], level 1 = familiar, 2 = more, 3 = challenging
 const OPP=[
- [['🐘','גדול'],['🐭','קטן']],[['🔥','חם'],['⛄','קר']],[['☀️','יום'],['🌙','לילה']],
- [['😀','שמח'],['😢','עצוב']],[['🐆','מהר'],['🐢','לאט']],[['🦒','גבוה'],['🐧','נמוך']],
- [['⏰','ער'],['😴','ישן']],[['📖','פתוח'],['📕','סגור']],[['🔋','מלא'],['🪫','ריק']],
- [['⬆️','למעלה'],['⬇️','למטה']],[['🏋️','כבד'],['🪶','קל']],[['📢','רועש'],['🤫','שקט']],
- [['🌧️','רטוב'],['🏜️','יבש']],[['🍪🍪🍪','הרבה'],['🍪','מעט']],[['🧔','מבוגר'],['👶','תינוק']],
- [['🛁','נקי'],['🐷','מלוכלך']],[['🏠','בפנים'],['🌳','בחוץ']]
+ [1,['🐘','גדול'],['🐭','קטן']],[1,['🔥','חם'],['⛄','קר']],[1,['☀️','יום'],['🌙','לילה']],
+ [1,['😀','שמח'],['😢','עצוב']],[1,['🐆','מהר'],['🐢','לאט']],[1,['⬆️','למעלה'],['⬇️','למטה']],
+ [1,['⏰','ער'],['😴','ישן']],[1,['📖','פתוח'],['📕','סגור']],
+ [2,['🦒','גבוה'],['🐧','נמוך']],[2,['🔋','מלא'],['🪫','ריק']],[2,['🛁','נקי'],['🐷','מלוכלך']],
+ [2,['🏠','בפנים'],['🌳','בחוץ']],[2,['🧔','מבוגר'],['👶','תינוק']],[2,['🐍','ארוך'],['🐛','קצר']],
+ [3,['🏋️','כבד'],['🪶','קל']],[3,['📢','רועש'],['🤫','שקט']],[3,['🌧️','רטוב'],['🏜️','יבש']],
+ [3,['🍪🍪🍪','הרבה'],['🍪','מעט']],[3,['💪','חזק'],['🥀','חלש']],[3,['🚪','נכנס'],['🏃','יוצא']]
 ];
 const CATS=[
- {n:'פירות',it:[['🍎','תפוח'],['🍌','בננה'],['🍇','ענבים'],['🍓','תות'],['🍐','אגס'],['🍊','תפוז'],['🍉','אבטיח']]},
- {n:'חיות',it:[['🐶','כלב'],['🐱','חתול'],['🐰','ארנב'],['🐮','פרה'],['🐷','חזיר'],['🐸','צפרדע'],['🦁','אריה']]},
- {n:'כלי תחבורה',it:[['🚗','מכונית'],['🚌','אוטובוס'],['🚲','אופניים'],['✈️','מטוס'],['🚂','רכבת'],['🚀','חללית'],['⛵','סירה']]},
- {n:'בגדים',it:[['👕','חולצה'],['👖','מכנסיים'],['👗','שמלה'],['🧦','גרביים'],['🧢','כובע'],['🧤','כפפות']]},
- {n:'ירקות',it:[['🥕','גזר'],['🥒','מלפפון'],['🍅','עגבנייה'],['🥦','ברוקולי'],['🌽','תירס'],['🥔','תפוח אדמה']]},
- {n:'כלי נגינה',it:[['🎸','גיטרה'],['🥁','תוף'],['🎹','פסנתר'],['🎺','חצוצרה'],['🎻','כינור']]},
- {n:'חיות ים',it:[['🐟','דג'],['🐙','תמנון'],['🐳','לווייתן'],['🦀','סרטן'],['🐬','דולפין']]},
- {n:'כלי עבודה',it:[['🔨','פטיש'],['🪚','מסור'],['🔧','מפתח ברגים'],['🪛','מברג']]},
- {n:'ממתקים',it:[['🍭','סוכרייה'],['🍩','סופגנייה'],['🍦','גלידה'],['🍫','שוקולד'],['🧁','קאפקייק']]}
+ {g:'food',n:'פירות',it:[['🍎','תפוח'],['🍌','בננה'],['🍇','ענבים'],['🍓','תות'],['🍐','אגס'],['🍊','תפוז'],['🍉','אבטיח']]},
+ {g:'food',n:'ירקות',it:[['🥕','גזר'],['🥒','מלפפון'],['🥦','ברוקולי'],['🌽','תירס'],['🥔','תפוח אדמה'],['🧅','בצל'],['🫑','פלפל']]},
+ {g:'food',n:'ממתקים',it:[['🍭','סוכרייה'],['🍩','סופגנייה'],['🍦','גלידה'],['🍫','שוקולד'],['🧁','קאפקייק']]},
+ {g:'animal',n:'חיות',it:[['🐶','כלב'],['🐱','חתול'],['🐰','ארנב'],['🐮','פרה'],['🐷','חזיר'],['🦁','אריה'],['🐵','קוף']]},
+ {g:'animal',n:'חיות ים',it:[['🐟','דג'],['🐙','תמנון'],['🐳','לווייתן'],['🦀','סרטן'],['🐬','דולפין']]},
+ {g:'animal',n:'ציפורים',it:[['🐦','ציפור'],['🦆','ברווז'],['🦉','ינשוף'],['🐧','פינגווין'],['🦜','תוכי'],['🐓','תרנגול']]},
+ {g:'animal',n:'חרקים',it:[['🐝','דבורה'],['🐞','פרת משה רבנו'],['🦋','פרפר'],['🐜','נמלה'],['🐛','זחל']]},
+ {g:'thing',n:'כלי תחבורה',it:[['🚗','מכונית'],['🚌','אוטובוס'],['🚲','אופניים'],['✈️','מטוס'],['🚂','רכבת'],['🚀','חללית'],['⛵','סירה']]},
+ {g:'thing',n:'בגדים',it:[['👕','חולצה'],['👖','מכנסיים'],['👗','שמלה'],['🧦','גרביים'],['🧢','כובע'],['🧤','כפפות']]},
+ {g:'thing',n:'כלי נגינה',it:[['🎸','גיטרה'],['🥁','תוף'],['🎹','פסנתר'],['🎺','חצוצרה'],['🎻','כינור']]},
+ {g:'thing',n:'כלי עבודה',it:[['🔨','פטיש'],['🪚','מסור'],['🔧','מפתח ברגים'],['🪛','מברג']]},
+ {g:'color',n:'דברים אדומים',it:[['🍎','תפוח'],['🍓','תות'],['🚒','כבאית'],['❤️','לב'],['🌹','ורד']]},
+ {g:'color',n:'דברים צהובים',it:[['🍌','בננה'],['🌻','חמנייה'],['🐥','אפרוח'],['🍋','לימון'],['🧀','גבינה']]},
+ {g:'color',n:'דברים ירוקים',it:[['🥦','ברוקולי'],['🐸','צפרדע'],['🌲','עץ'],['🥒','מלפפון'],['🍀','תלתן']]}
 ];
+const COLORS=[['אדום','#e63946'],['כחול','#2f6fe4'],['צהוב','#ffd23f'],['ירוק','#3dbb4f'],
+ ['כתום','#ff8c1a'],['סגול','#8e44d6'],['ורוד','#ff7eb6'],['חום','#8b5a2b'],['שחור','#2b2b2b'],['לבן','#ffffff']];
+const SHAPES=[['עיגול','<circle cx="50" cy="50" r="42"/>'],['ריבוע','<rect x="10" y="10" width="80" height="80" rx="6"/>'],
+ ['משולש','<path d="M50 8 L94 90 H6Z"/>'],['מלבן','<rect x="4" y="26" width="92" height="48" rx="6"/>'],
+ ['כוכב','<path d="M50 5 L61 38 H96 L68 59 L79 93 L50 72 L21 93 L32 59 L4 38 H39Z"/>'],
+ ['לב','<path d="M50 90 C20 68 4 50 4 31 C4 15 16 5 30 5 C40 5 47 11 50 19 C53 11 60 5 70 5 C84 5 96 15 96 31 C96 50 80 68 50 90Z"/>'],
+ ['מעוין','<path d="M50 4 L92 50 L50 96 L8 50Z"/>']];
+const THINGS_COLOR=[['🍌','בננה','צהוב'],['🍓','תות','אדום'],['🥦','ברוקולי','ירוק'],['🥕','גזר','כתום'],['🍇','ענבים','סגול'],
+ ['🐷','חזיר','ורוד'],['🐻','דוב','חום'],['🍋','לימון','צהוב'],['🚒','כבאית','אדום'],['🍊','תפוז','כתום'],['🐸','צפרדע','ירוק'],
+ ['🍆','חציל','סגול'],['⛄','איש שלג','לבן'],['🐳','לווייתן','כחול'],['🦩','פלמינגו','ורוד'],['🍫','שוקולד','חום']];
+const SIZE_IT=[['⚽','כדור','m'],['🎈','בלון','m'],['🐟','דג','m'],['🌳','עץ','m'],['🌷','פרח','m'],['🐱','חתול','m'],['🍎','תפוח','m'],
+ ['🎂','עוגה','f'],['🚗','מכונית','f'],['🐢','צב','m'],['🏠','בית','m'],['🦋','פרפר','m'],['🍉','אבטיח','m'],['🧸','דובי','m']];
+const REAL=[['🐜','נמלה',1],['🐭','עכבר',3],['🐸','צפרדע',3.5],['🐰','ארנב',5],['🐱','חתול',5.5],['🐶','כלב',6.5],['🐑','כבשה',7],
+ ['🐴','סוס',9],['🦒','ג׳ירפה',10.5],['🐘','פיל',11],['🐳','לווייתן',13]];
+
+const GAMES={
+ opposites:{t:'הפכים',pic:'☀️🌙',d:['2 תמונות, הפכים מוכרים','3 תמונות, עוד הפכים','4 תמונות, הפכים מאתגרים']},
+ odd:{t:'יוצא דופן',pic:'🍎🍌🚗',d:['3 תמונות, קבוצות שונות מאוד','4 תמונות, קבוצות שונות','4 תמונות מקבוצות דומות: פירות או ירקות?']},
+ shapes:{t:'צבעים וצורות',pic:'🔴🟦🔺',d:['3 צבעים וצורות בסיסיים','עוד צבעים וצורות, ומה הצבע של הבננה?','צבע וצורה ביחד: איפה המשולש הכחול?']},
+ size:{t:'גדול וקטן',pic:'🎈<small>🎈</small>',d:['2 תמונות: גדול או קטן?','3 תמונות: הכי גדול, הכי קטן','4 תמונות דומות בגודל, ומי גדול במציאות?']}
+};
+const LV=[['🐣','קל'],['🐥','בינוני'],['🦉','קשה']];
 const ROUND=10,PRAISE=['כל הכבוד!','מצוין!','יפה מאוד!','אלופים!','נהדר!','בדיוק!'];
 const $=id=>document.getElementById(id);
 const rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
 const store={get(k){try{return +localStorage.getItem('kl-'+k)||0}catch(e){return 0}},set(k,v){try{localStorage.setItem('kl-'+k,v)}catch(e){}}};
 
-/* sound */
+/* ---------- sound & effects ---------- */
 let ac;
 function tone(fs,dur=.13,type='sine'){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
  fs.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*dur;o.type=type;o.frequency.value=f;
@@ -187,62 +251,119 @@ function confetti(n=60){const box=$('confetti'),cols=['#ff5d73','#3bb3ff','#ffd2
  box.innerHTML=Array.from({length:n},()=>`<i style="left:${rnd(100)}%;background:${pick(cols)};animation-delay:${Math.random()*.6}s;animation-duration:${1.6+Math.random()}s"></i>`).join('');
  setTimeout(()=>box.innerHTML='',3000)}
 
-/* question builders */
-function oppQ(){const p=pick(OPP),flip=rnd(2),a=p[flip],b=p[1-flip];
- const others=shuffle(OPP.filter(x=>x!==p)).slice(0,2).map(x=>x[rnd(2)]);
- return{q:`מה ההפך של ${a[1]}?`,say:`מה ההפך של ${a[1]}?`,prompt:a,opts:shuffle([b,...others]),ans:b,
-  why:`${a[1]} ו${b[1]} הם הפכים`}}
-function oddQ(){const [A,B]=shuffle(CATS),three=shuffle(A.it).slice(0,3),odd=pick(B.it);
- return{q:'מי יוצא דופן?',say:'מי לא שייך? מצאו את יוצא הדופן',prompt:null,opts:shuffle([...three,odd]),ans:odd,
-  why:`${three.map(x=>x[1]).join(', ')} – ${A.n}. ${odd[1]} – מקבוצה אחרת: ${B.n}`}}
+/* ---------- question builders: each returns {q,say,prompt,opts,ans,why,hide} ---------- */
+const svg=(shape,color,sz=.9)=>`<svg viewBox="0 0 100 100" width="${sz}em" height="${sz}em" aria-hidden="true"><g fill="${color}" stroke="#2b2118" stroke-width="4" stroke-linejoin="round">${shape}</g></svg>`;
+const blob=c=>svg('<circle cx="50" cy="50" r="42"/><circle cx="36" cy="34" r="9" fill="#fff" stroke="none" opacity=".45"/>',c[1]);
 
-let mode,qs,i,stars,tries,cur;
-function start(m){mode=m;i=0;stars=0;qs=[];const seen=new Set();
- while(qs.length<ROUND){const q=m==='opposites'?oppQ():oddQ();const key=q.ans[1]+(q.prompt?q.prompt[1]:'');if(seen.has(key))continue;seen.add(key);qs.push(q)}
- document.body.classList.add('playing');$('home').hidden=true;$('game').hidden=false;$('play').hidden=false;$('end').hidden=true;
- if(location.hash!=='#'+m)history.replaceState(null,'','#'+m);
- window.scrollTo(0,0);show()}
+function oppQ(lv){
+ const pool=OPP.filter(p=>lv===1?p[0]===1:lv===2?p[0]<=2:p[0]>=2);
+ const p=pick(pool),flip=rnd(2),a=p[1+flip],b=p[2-flip];
+ const others=shuffle(OPP.filter(x=>x!==p&&(lv===3||x[0]<=2))).slice(0,lv).map(x=>x[1+rnd(2)]);
+ return{q:`מה ההפך של ${a[1]}?`,say:`מה ההפך של ${a[1]}?`,prompt:a,opts:shuffle([b,...others]),ans:b,why:`${a[1]} ו${b[1]} הם הפכים`}}
+
+function oddQ(lv){
+ const cats=CATS.filter(c=>lv===3||c.g!=='color');
+ const A=pick(cats);
+ const B=pick(cats.filter(c=>c!==A&&(lv===3?c.g===A.g:c.g!==A.g)));
+ const same=shuffle(A.it).slice(0,lv===1?2:3),odd=pick(B.it.filter(x=>!same.some(y=>y[0]===x[0])));
+ return{q:'מי יוצא דופן?',say:'מי לא שייך? מצאו את יוצא הדופן',prompt:null,opts:shuffle([...same,odd]),ans:odd,
+  why:`${same.map(x=>x[1]).join(', ')} – ${A.n}. ${odd[1]} – מקבוצה אחרת: ${B.n}`}}
+
+function shapesQ(lv){
+ const cols=COLORS.slice(0,lv===1?4:10),shs=SHAPES.slice(0,lv===1?3:7),n=lv===1?3:4;
+ if(lv===3){ // colour + shape together; distractors share one feature
+  const [S,s2,s3]=shuffle(shs),[C,c2,c3]=shuffle(cols.filter(c=>c[0]!=='לבן'));
+  const mk=(s,c)=>[svg(s[1],c[1]),`${s[0]} ${c[0]}`];
+  const ans=mk(S,C),opts=shuffle([ans,mk(S,c2),mk(s2,C),mk(s3,c3)]);
+  return{q:`איפה ה${S[0]} ה${C[0]}?`,say:`איפה ה${S[0]} ה${C[0]}?`,prompt:null,opts,ans,hide:true,why:`זה ${ans[1]}`}}
+ const type=lv===2?pick(['color','shape','thing']):pick(['color','shape']);
+ if(type==='thing'){const t=pick(THINGS_COLOR),C=COLORS.find(c=>c[0]===t[2]);
+  const opts=[C,...shuffle(COLORS.filter(c=>c!==C)).slice(0,n-1)].map(c=>[blob(c),c[0]]),ans=opts[0];
+  return{q:`מה הצבע של ה${t[1]}?`,say:`מה הצבע של ה${t[1]}?`,prompt:[t[0],t[1]],opts:shuffle(opts),ans,hide:true,why:`הצבע של ה${t[1]} הוא ${C[0]}`}}
+ if(type==='color'){const set=shuffle(cols).slice(0,n),opts=set.map(c=>[blob(c),c[0]]),ans=opts[0];
+  return{q:`איפה הצבע ה${ans[1]}?`,say:`איפה הצבע ה${ans[1]}?`,prompt:null,opts:shuffle(opts),ans,hide:true,why:`נכון, זה ${ans[1]}`}}
+ const c=pick(cols.slice(0,4)),set=shuffle(shs).slice(0,n),opts=set.map(s=>[svg(s[1],c[1]),s[0]]),ans=opts[0];
+ return{q:`איפה ה${ans[1]}?`,say:`איפה ה${ans[1]}?`,prompt:null,opts:shuffle(opts),ans,hide:true,why:`נכון, זה ${ans[1]}`}}
+
+function sizeQ(lv){
+ if(lv>1&&Math.random()<(lv===2?.3:.4)){ // real-world comparison, all drawn the same size
+  const n=lv===2?2:3,gap=lv===2?3:1;let set;
+  do{set=shuffle(REAL).slice(0,n).sort((a,b)=>a[2]-b[2])}while(set.some((x,k)=>k&&x[2]-set[k-1][2]<gap));
+  const big=Math.random()<.5,ans=big?set[n-1]:set[0];
+  return{q:`מי הכי ${big?'גדול':'קטן'} במציאות?`,say:`מי הכי ${big?'גדול':'קטן'} באמת, במציאות?`,prompt:null,
+   opts:shuffle(set.map(x=>x===ans?ans:x)),ans,why:`מהקטן לגדול: ${set.map(x=>x[1]).join(', ')}`,raw:true}}
+ const it=pick(SIZE_IT),f=it[2]==='f',big=Math.random()<.5,adj=big?(f?'גדולה':'גדול'):(f?'קטנה':'קטן');
+ const sizes=lv===1?[.4,1]:lv===2?[.35,.65,1]:[.55,.7,.85,1];
+ const opts=sizes.map(s=>[`<span style="font-size:${s}em">${it[0]}</span>`,'',s]),ans=big?opts[opts.length-1]:opts[0];
+ const q=lv===1?`איפה ה${it[1]} ה${adj}?`:`איפה ה${it[1]} הכי ${adj}?`;
+ return{q,say:q,prompt:null,opts:shuffle(opts),ans,why:`זה ה${it[1]} ${lv===1?'ה'+adj:'הכי '+adj}`}}
+
+const BUILD={opposites:oppQ,odd:oddQ,shapes:shapesQ,size:sizeQ};
+
+/* ---------- flow ---------- */
+let mode,level,qs,i,stars,tries,cur;
+function view(v){document.body.classList.toggle('playing',v!=='home');for(const id of ['home','levels','game'])$(id).hidden=id!==v;window.scrollTo(0,0)}
+function setHash(h){if(location.hash!==h)history.replaceState(null,'',h||location.pathname+location.search)}
+const best=(m,l)=>store.get(m+'-'+l);
+function levels(m){mode=m;const g=GAMES[m];if(window.speechSynthesis)speechSynthesis.cancel();
+ $('lv-title').textContent=g.t;$('lv-pic').innerHTML=g.pic;
+ $('lvls').innerHTML=LV.map((l,k)=>{const b=best(m,k+1);return`<button class="level" data-play="${m}-${k+1}">
+  <span class="ic" aria-hidden="true">${l[0]}</span><span><h3>${l[1]}</h3><p>${g.d[k]}</p>
+  <span class="dots">${b?'⭐ '+b+' / '+ROUND:'עוד לא שיחקתם'}</span></span></button>`}).join('');
+ view('levels');setHash('#'+m)}
+function start(m,lv){mode=m;level=lv;i=0;stars=0;qs=[];const seen=new Set();let tries=0;
+ while(qs.length<ROUND){const q=BUILD[m](lv);const key=q.q+q.ans[1]+q.ans[0];
+  if(seen.has(key)&&tries++<80)continue;if(qs.length&&qs[qs.length-1].q+qs[qs.length-1].ans[1]===q.q+q.ans[1]&&tries++<200)continue;seen.add(key);qs.push(q)}
+ $('lv-chip').textContent=`${GAMES[m].t} · ${LV[lv-1][0]} ${LV[lv-1][1]}`;
+ $('play').hidden=false;$('end').hidden=true;view('game');setHash(`#${m}-${lv}`);show()}
 function track(){$('track').innerHTML=qs.map((q,k)=>`<span class="${k<i?(q.star?'on':''):k===i?'now':''}">⭐</span>`).join('')}
 function show(){cur=qs[i];tries=0;track();
  $('question').textContent=cur.q;
  const pr=$('prompt');pr.hidden=!cur.prompt;
  if(cur.prompt)pr.innerHTML=`<div class="e">${cur.prompt[0]}</div><div class="w">${cur.prompt[1]}</div>`;
- const ch=$('choices');ch.style.setProperty('--n',cur.opts.length===4&&innerWidth<520?2:cur.opts.length);
- ch.innerHTML=cur.opts.map((o,k)=>`<button class="choice" data-k="${k}" aria-label="${o[1]}"><span class="e">${o[0]}</span><span class="w">${o[1]}</span></button>`).join('');
+ const ch=$('choices'),n=cur.opts.length,narrow=innerWidth<520;
+ ch.style.setProperty('--n',n===4&&narrow?2:n);ch.style.maxWidth=n===2?'560px':n===3?'760px':'880px';
+ ch.classList.toggle('hidelabels',!!cur.hide);
+ ch.innerHTML=cur.opts.map((o,k)=>`<button class="choice" data-k="${k}" aria-label="${o[1]||'תמונה '+(k+1)}"><span class="e">${o[0]}</span><span class="w">${o[1]||'&nbsp;'}</span></button>`).join('');
  $('feedback').innerHTML='';$('feedback').className='feedback';$('next').hidden=true;
  speak(cur.say)}
 function choose(btn){const o=cur.opts[+btn.dataset.k];tries++;
  if(o===cur.ans){btn.classList.add('right');cur.star=tries===1;if(cur.star)stars++;
-  document.querySelectorAll('.choice').forEach(b=>b.disabled=true);
+  document.querySelectorAll('.choice').forEach(b=>b.disabled=true);$('choices').classList.remove('hidelabels');
   const w=pick(PRAISE);$('feedback').className='feedback good';
   $('feedback').innerHTML=`${w} ${cur.star?'⭐':''}<span class="note">${cur.why}</span>`;
   yay();speak(w+' '+cur.why);if(cur.star)confetti(30);
   $('next').hidden=false;$('next').textContent=i===ROUND-1?'סיום 🏁':'הלאה ←';$('next').focus({preventScroll:true})}
  else{btn.classList.add('wrong');btn.disabled=true;oops();
-  $('feedback').className='feedback';$('feedback').innerHTML=`כמעט! נסו שוב 💪<span class="note">${o[1]} – זו לא התשובה</span>`;speak('כמעט! נסו שוב')}}
+  $('feedback').className='feedback';$('feedback').innerHTML=`כמעט! נסו שוב 💪<span class="note">${o[1]?o[1]+' – זו לא התשובה':'זו לא התשובה'}</span>`;speak('כמעט! נסו שוב')}}
 function finish(){i=ROUND;track();$('play').hidden=true;const e=$('end');e.hidden=false;
- const best=Math.max(store.get(mode),stars);store.set(mode,best);
+ const old=best(mode,level),b=Math.max(old,stars);store.set(mode+'-'+level,b);
  const title=stars>=9?'וואו! אלופי הגן!':stars>=6?'עבודה נהדרת!':'יופי של אימון!';
+ const up=level<3,ready=stars>=7;
  e.innerHTML=`<h2>${title}</h2><div class="stars">${'⭐'.repeat(stars)||'🌱'}</div>
-  <p>אספתם ${stars} כוכבים מתוך ${ROUND}${best>stars?` · השיא שלכם: ${best}`:stars===best&&stars>0?' · שיא חדש! 🏆':''}</p>
-  <div class="row"><button class="btn big" data-go="${mode}">שוב! 🔁</button>
-  <button class="btn" data-go="${mode==='opposites'?'odd':'opposites'}">${mode==='opposites'?'🍎🍌🚗 ליוצא דופן':'☀️🌙 להפכים'}</button>
-  <button class="btn" id="end-home">🏠 בית</button></div>`;
+  <p>אספתם ${stars} כוכבים מתוך ${ROUND} ברמה ${LV[level-1][1]}${old>stars?` · השיא שלכם: ${old}`:stars>old&&stars>0?' · שיא חדש! 🏆':''}</p>
+  ${up&&ready?`<p>אתם מוכנים לרמה ה${LV[level][1]==='בינוני'?'בינונית':'קשה'}! ${LV[level][0]}</p>`:''}
+  <div class="row">${up&&ready?`<button class="btn big" data-play="${mode}-${level+1}">לרמה הבאה ${LV[level][0]}</button>`:''}
+  <button class="btn ${up&&ready?'':'big'}" data-play="${mode}-${level}">שוב! 🔁</button>
+  ${up&&!ready?`<button class="btn" data-play="${mode}-${level+1}">לרמה הבאה ${LV[level][0]}</button>`:''}
+  <button class="btn" data-go="${mode}">🔙 רמות</button><button class="btn" id="end-home">🏠 בית</button></div>`;
  confetti(90);yay();speak(title+` אספתם ${stars} כוכבים`)}
-function home(){if(window.speechSynthesis)speechSynthesis.cancel();document.body.classList.remove('playing');$('game').hidden=true;$('home').hidden=false;
- if(location.hash)history.replaceState(null,'',location.pathname+location.search);
- $('best-opposites').textContent=store.get('opposites')?`השיא שלך: ${store.get('opposites')} ⭐`:'';
- $('best-odd').textContent=store.get('odd')?`השיא שלך: ${store.get('odd')} ⭐`:''}
+function home(){if(window.speechSynthesis)speechSynthesis.cancel();view('home');setHash('');
+ for(const m in GAMES){const any=LV.some((l,k)=>best(m,k+1));
+  $('best-'+m).textContent=any?LV.map((l,k)=>`${l[0]} ${best(m,k+1)||'–'}`).join('  ·  '):''}}
 
 document.addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;
- if(t.dataset.go){tap();start(t.dataset.go)}
+ if(t.dataset.go){tap();levels(t.dataset.go)}
+ else if(t.dataset.play){tap();const [m,l]=t.dataset.play.split('-');start(m,+l)}
  else if(t.classList.contains('choice')&&!t.disabled)choose(t);
  else if(t.id==='next'){i++;i<ROUND?show():finish()}
- else if(t.id==='say')speak(cur.say)
- else if(t.id==='home-btn'||t.id==='end-home'){tap();home()}});
-addEventListener('hashchange',()=>{const h=location.hash.slice(1);h==='opposites'||h==='odd'?start(h):home()});
-if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>{};
-const h0=location.hash.slice(1);h0==='opposites'||h0==='odd'?start(h0):home();
+ else if(t.id==='say')speak(cur.say);
+ else if(t.id==='lv-btn'){tap();levels(mode)}
+ else if(['home-btn','end-home','lv-home'].includes(t.id)){tap();home()}});
+function route(){const [m,l]=location.hash.slice(1).split('-');
+ if(GAMES[m]&&['1','2','3'].includes(l))start(m,+l);else if(GAMES[m])levels(m);else home()}
+addEventListener('hashchange',route);
+route();
 }
 </script>
 </body>
