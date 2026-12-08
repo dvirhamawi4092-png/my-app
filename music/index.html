@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>קצב | חדר התרגול האישי שלי</title>
+  <meta name="theme-color" content="#0d1221">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top" aria-label="קצב – לראש הדף">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 22V9l10-2v13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="22" r="2.6" fill="currentColor"/><circle cx="20" cy="20" r="2.6" fill="currentColor"/></svg>
+      <span>קצב<small>חדר התרגול שלי</small></span>
+    </a>
+    <nav class="nav-links" aria-label="ניווט ראשי">
+      <a href="#method">השיטה</a>
+      <a href="#library">השירים שלי</a>
+      <a href="#practice">תרגול</a>
+      <a href="#faq">שאלות</a>
+    </nav>
+    <div class="nav-cta">
+      <a class="btn btn-light" href="../rush-player/">נגן התווים</a>
+      <a class="btn btn-amber" href="#practice">לתרגל עכשיו</a>
+    </div>
+    <button class="menu-btn" aria-label="תפריט" aria-expanded="false">☰</button>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-glow" aria-hidden="true"></div>
+    <p class="eyebrow-small">מקום אחד לכל מה שאני מנגן</p>
+    <p class="hero-tags">גיטרה · תופים · שירים · קצב</p>
+    <h1>הדרך <span class="underline">שלי</span> לנגן כל יום</h1>
+    <p class="lead">השירים שאני אוהב, התרגול היומי והמעקב אחרי ההתקדמות, כולם במקום אחד</p>
+    <a class="btn btn-amber btn-xl" href="#practice">
+      <span aria-hidden="true">🥁</span> להתחיל סשן תרגול <span class="arrow" aria-hidden="true">←</span>
+    </a>
+    <p class="micro">פרטי לגמרי · הכול נשמר רק במכשיר הזה</p>
+
+    <p class="hero-q">מה מנגנים היום?</p>
+    <div class="instrument-pick">
+      <button class="pill-btn" data-go="guitar"><span aria-hidden="true">🎸</span> גיטרה <span aria-hidden="true">←</span></button>
+      <button class="pill-btn" data-go="drums"><span aria-hidden="true">🥁</span> תופים <span aria-hidden="true">←</span></button>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section class="stats" aria-label="הנתונים שלי">
+    <div><strong id="stat-songs">0</strong><span>שירים ברשימה</span></div>
+    <div><strong id="stat-minutes">0</strong><span>דקות תרגול</span></div>
+    <div><strong id="stat-streak">0</strong><span>ימים ברצף 🔥</span></div>
+  </section>
+
+  <!-- PROBLEM -->
+  <section class="light problem">
+    <h2>רוצה לנגן את השירים שאתה אוהב<br>ומרגיש שאתה לא מתקדם?</h2>
+    <ul class="x-list">
+      <li><span class="x">✕</span> מתרגל "כשיש זמן", כלומר כמעט אף פעם.</li>
+      <li><span class="x">✕</span> הטאבים, הסרטונים והקבצים מפוזרים בעשרה מקומות.</li>
+      <li><span class="x">✕</span> אין מושג מה כבר עובד ומה עדיין תקוע.</li>
+    </ul>
+    <p class="punch">זה לא אתה. זה הסדר.</p>
+  </section>
+
+  <!-- METHOD -->
+  <section class="dark method" id="method">
+    <p class="eyebrow">השיטה</p>
+    <h2>למה זה עובד, כשהבלגן לא עבד</h2>
+    <p class="sub">לא עוד רשימה של סרטונים. מערכת קטנה שאומרת לי בדיוק מה לנגן עכשיו, וזוכרת איפה עצרתי.</p>
+
+    <div class="feature">
+      <div class="feature-text">
+        <p class="step"><b>1</b> תוכנית יומית</p>
+        <h3>10–20 דקות ביום, מסודר ומדויק</h3>
+        <p>חימום, טכניקה ושיר. טיימר שמוביל אותי בין השלבים, כדי שלא אצטרך לחשוב מה לעשות.</p>
+      </div>
+      <div class="feature-art">
+        <div class="plan-card">
+          <div class="plan-row done"><span>✓</span> חימום – רודימנטים <em>3 דק׳</em></div>
+          <div class="plan-row done"><span>✓</span> טכניקה – גרוב 8 <em>5 דק׳</em></div>
+          <div class="plan-row now"><span>▶</span> שיר – פזמון + מעבר <em>7 דק׳</em></div>
+          <div class="plan-row"><span>○</span> נגינה חופשית <em>5 דק׳</em></div>
+          <div class="plan-bar"><i style="width:55%"></i></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div class="feature-text">
+        <p class="step"><b>2</b> ספריית שירים</p>
+        <h3>כל השירים שאני רוצה לנגן, ברשימה אחת</h3>
+        <p>לכל שיר יש סטטוס ("לומד", "כמעט", "יודע"), קישור לטאב או לקובץ, וקטע אחד בכל פעם.</p>
+      </div>
+      <div class="feature-art">
+        <div class="mini-lib">
+          <div><span class="dot g"></span>שיר ראשון <em class="tag ok">יודע</em></div>
+          <div><span class="dot a"></span>הבלדה ההיא <em class="tag mid">כמעט</em></div>
+          <div><span class="dot b"></span>הרוק הקשה <em class="tag new">לומד</em></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div class="feature-text">
+        <p class="step"><b>3</b> אקורדים ומקצבים</p>
+        <h3>האקורדים והגרובים הבסיסיים, תמיד מול העיניים</h3>
+        <p>דף עזר לגיטרה ולתופים, כדי לזהות מהר מה אני כבר יודע לנגן.</p>
+      </div>
+      <div class="feature-art two-col">
+        <div class="ref-card">
+          <span class="chip">🎸 גיטרה</span>
+          <div class="chords" id="chords"></div>
+        </div>
+        <div class="ref-card">
+          <span class="chip">🥁 תופים</span>
+          <div class="groove" id="groove"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="feature">
+      <div class="feature-text">
+        <p class="step"><b>4</b> מטרונום וקצב</p>
+        <h3>לנגן בזמן, כמו מקצוען</h3>
+        <p>מטרונום מובנה עם הדגשה לפעמה הראשונה. מעלים את הטמפו בהדרגה עד שזה יושב.</p>
+      </div>
+      <div class="feature-art">
+        <div class="beat-vis" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+
+    <div class="center">
+      <a class="btn btn-amber btn-xl" href="#practice"><span aria-hidden="true">🎶</span> לתרגל עכשיו <span class="arrow" aria-hidden="true">←</span></a>
+    </div>
+  </section>
+
+  <!-- LIBRARY -->
+  <section class="light library" id="library">
+    <p class="eyebrow blue">ספריית שירים</p>
+    <h2 class="huge">השירים שאני לומד</h2>
+    <div class="tabs" role="tablist">
+      <button role="tab" class="tab active" data-inst="drums" aria-selected="true">תופים</button>
+      <button role="tab" class="tab" data-inst="guitar" aria-selected="false">גיטרה</button>
+    </div>
+
+    <div class="lib-grid">
+      <div class="lib-side">
+        <ul class="perks">
+          <li><span>♪</span> קישור לטאב, לתווים או לקובץ בנגן התווים</li>
+          <li><span>⏱</span> טמפו יעד לכל שיר</li>
+          <li><span>↻</span> הערה על הקטע הקשה</li>
+          <li><span>↗</span> סטטוס התקדמות</li>
+        </ul>
+        <a class="btn btn-amber" href="../rush-player/">פתיחת נגן התווים ←</a>
+      </div>
+
+      <div class="lib-panel">
+        <form id="song-form" class="song-form">
+          <input name="title" placeholder="שם השיר" required>
+          <input name="artist" placeholder="אמן">
+          <input name="bpm" type="number" min="30" max="300" placeholder="BPM">
+          <input name="link" placeholder="קישור לטאב (לא חובה)">
+          <button class="btn btn-amber" type="submit">הוספה</button>
+        </form>
+        <ul id="song-list" class="song-list"></ul>
+        <p id="song-empty" class="empty">עוד אין שירים ברשימה. מוסיפים את הראשון למעלה ☝️</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- EXCUSES -->
+  <section class="dark excuses">
+    <p class="eyebrow blue">"אבל אני..."</p>
+    <h2 class="right">כל תירוץ שיש לי,<br>כבר יש לו תשובה</h2>
+    <div class="ex-grid">
+      <div class="ex"><span>✓</span><h3>אין לי זמן</h3><p>עשר דקות זה מספיק. עדיף מעט כל יום מהרבה פעם בשבוע.</p></div>
+      <div class="ex"><span>✓</span><h3>לא יודע מה לתרגל</h3><p>התוכנית היומית בוחרת בשבילי: חימום, טכניקה, שיר.</p></div>
+      <div class="ex"><span>✓</span><h3>אני תקוע על אותו שיר</h3><p>מאטים את הטמפו, עובדים על קטע אחד ומעלים בהדרגה.</p></div>
+      <div class="ex"><span>✓</span><h3>אין לי מוטיבציה</h3><p>מונה הרצף והדקות מראה כמה כבר עשיתי. חבל לשבור אותו.</p></div>
+      <div class="ex"><span>✓</span><h3>שוכח איפה עצרתי</h3><p>לכל שיר יש הערה, סטטוס וטמפו אחרון.</p></div>
+      <div class="ex"><span>✓</span><h3>אין לי ציוד מקצועי</h3><p>פד תרגול, גיטרה פשוטה וטלפון. זה כל מה שצריך.</p></div>
+    </div>
+  </section>
+
+  <!-- PRACTICE -->
+  <section class="practice" id="practice">
+    <p class="eyebrow">חדר התרגול</p>
+    <h2>סשן התרגול של היום</h2>
+    <div class="pr-grid">
+      <div class="pr-card">
+        <h3>⏱ טיימר תרגול</h3>
+        <div class="timer" id="timer">00:00</div>
+        <div class="row">
+          <button class="btn btn-amber" id="timer-toggle">התחלה</button>
+          <button class="btn btn-ghost" id="timer-save">שמירת הסשן</button>
+        </div>
+        <p class="muted" id="today-note">היום: 0 דקות</p>
+        <div class="week" id="week" aria-label="7 הימים האחרונים"></div>
+      </div>
+
+      <div class="pr-card">
+        <h3>🎚 מטרונום</h3>
+        <div class="metro-bpm"><button class="round" data-bpm="-5">−</button><output id="bpm">90</output><button class="round" data-bpm="5">+</button></div>
+        <input type="range" id="bpm-range" min="40" max="220" value="90" aria-label="טמפו">
+        <div class="metro-beats" id="metro-beats"><i></i><i></i><i></i><i></i></div>
+        <div class="row">
+          <button class="btn btn-amber" id="metro-toggle">הפעלה</button>
+          <select id="metro-sig" aria-label="משקל">
+            <option value="4">4/4</option><option value="3">3/4</option><option value="6">6/8</option>
+          </select>
+          <button class="btn btn-ghost" id="tap">Tap</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="light faq" id="faq">
+    <h2>שאלות נפוצות</h2>
+    <details><summary>איפה נשמרים הנתונים שלי?</summary><p>רק בדפדפן במכשיר הזה (localStorage). שום דבר לא נשלח לשרת. אם מנקים את נתוני הדפדפן, הרשימה נמחקת.</p></details>
+    <details><summary>איך מחברים שיר לנגן התווים?</summary><p>פותחים את "נגן התווים", טוענים קובץ Guitar Pro, MusicXML או PDF עם ההקלטה, ומנגנים יחד. אפשר לשמור בשדה הקישור של השיר תזכורת לשם הקובץ.</p></details>
+    <details><summary>איך נספר רצף ימים?</summary><p>כל יום שבו נשמר סשן תרגול של לפחות דקה אחת נספר. יום בלי תרגול מאפס את הרצף.</p></details>
+    <details><summary>אפשר להשתמש בזה בטלפון?</summary><p>כן, הדף מותאם לטלפון. אפשר להוסיף אותו למסך הבית מתפריט הדפדפן.</p></details>
+  </section>
+
+  <section class="final">
+    <h2>הגיטרה מחכה. התופים מחכים.</h2>
+    <a class="btn btn-amber btn-xl" href="#practice">עשר דקות. עכשיו. ←</a>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>קצב · אתר אישי</span>
+  <nav><a href="../">ראשי</a><a href="../rush-player/">נגן התווים</a><a href="../mancala/">מנקלה</a></nav>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
