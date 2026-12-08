@@ -38,24 +38,34 @@ button:focus-visible,a:focus-visible{outline:4px solid var(--sky);outline-offset
 .game-card .pic{font-size:54px;line-height:1;background:var(--soft);border-radius:20px;padding:12px 14px;white-space:nowrap}
 .game-card h2{font-size:32px}.game-card p{margin:6px 0 0;color:var(--muted)}
 .game-card.opp .pic{background:#d8f0ff}.game-card.odd .pic{background:#ffe0e5}
-.game-card.shp .pic{background:#e9ddff}.game-card.siz .pic{background:#dff5d3}
+.game-card.shp .pic{background:#e9ddff}.game-card.siz .pic{background:#dff5d3}.game-card.num .pic{background:#ffe6c7}
 .game-card .pic small{font-size:.5em}
 /* level picker */
 .lv-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:20px}
 .lv-head h2{font-size:clamp(32px,6vw,46px);flex:1}
 .lv-head .pic{font-size:46px;white-space:nowrap}.lv-head .pic small{font-size:.5em}
-.lvls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding-block:24px 40px}
+.lvls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:20px;padding-block:24px 40px}
 .level{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;background:var(--card);border:4px solid var(--edge);
  border-radius:28px;padding:20px 14px;box-shadow:0 8px 0 var(--edge);transition:transform .15s}
 .level:hover{transform:translateY(-4px)}.level:active{transform:translateY(4px);box-shadow:0 4px 0 var(--edge)}
 .level .ic{font-size:60px;line-height:1;width:96px;height:96px;display:grid;place-items:center;border-radius:50%}
-.level:nth-child(1) .ic{background:#dff5d3}.level:nth-child(2) .ic{background:#fff0b3}.level:nth-child(3) .ic{background:#ffd9df}
+.level:nth-child(1) .ic{background:#dff5d3}.level:nth-child(2) .ic{background:#fff0b3}.level:nth-child(3) .ic{background:#ffd9df}.level:nth-child(4) .ic{background:#e9ddff}
 .level h3{font-size:30px}.level p{margin:0 0 6px;color:var(--muted);font-size:16px}
 .level .dots{font-size:17px}
 .chip{border:3px solid var(--edge);border-radius:999px;padding:4px 14px;background:var(--soft);font-size:17px;white-space:nowrap}
 .choices.hidelabels .w{visibility:hidden}
 .choice .e{min-height:1.15em;display:flex;align-items:center;justify-content:center}
 .choice svg,.prompt svg{display:block}
+/* numbers */
+.num{font-family:"Secular One",sans-serif;line-height:1}
+.prompt .w:empty{display:none}
+.prompt .cnt{font-size:clamp(34px,7vw,50px);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 6px;max-width:min(560px,78vw);line-height:1.2;padding:6px 0}
+.prompt .cnt b{font-family:"Secular One",sans-serif;font-weight:400;font-size:1.2em;margin:0 12px;color:var(--coral)}
+.prompt .cnt .g{display:flex;flex-wrap:wrap;justify-content:center;max-width:5.4em}
+.gone{position:relative}.gone i{font-style:normal;opacity:.28}
+.gone::after{content:"✖";position:absolute;inset:0;display:grid;place-items:center;color:var(--coral);font-size:.8em}
+.eqn{font-family:"Secular One",sans-serif;font-size:clamp(48px,10vw,84px);line-height:1.15;white-space:nowrap}
+.grp{display:flex;flex-wrap:wrap;justify-content:center;font-size:clamp(34px,6vw,46px);max-width:4.4em;line-height:1.2;padding:8px 0;min-height:2.6em;align-content:center}
 .best{color:var(--muted);font-size:15px;margin-top:6px}
 .tips{background:var(--soft);border:3px dashed var(--muted);border-radius:22px;padding:18px 22px;margin-bottom:40px}
 .tips h3{font-size:22px;margin-bottom:6px}.tips ul{margin:0;padding-inline-start:20px}
@@ -111,7 +121,7 @@ body.playing .hero{display:none}
  <div class="wrap">
   <div>
    <h1>גן הלמידה</h1>
-   <p>ארבעה משחקים לילדי הגן: הפכים, יוצא דופן, צבעים וצורות, גדול וקטן – כל אחד בשלוש רמות, מהקל אל הקשה. כל שאלה גם נקראת בקול 🔊</p>
+   <p>חמישה משחקים לילדי הגן: הפכים, יוצא דופן, צבעים וצורות, גדול וקטן, ספירה ומספרים – כל אחד בכמה רמות, מהקל אל הקשה. כל שאלה גם נקראת בקול 🔊</p>
    <a class="back-home" href="../">→ לכל האפליקציות</a>
   </div>
   <svg viewBox="0 0 480 260" role="img" aria-label="נדנדה: פיל גדול בצד אחד ועכבר קטן בצד השני">
@@ -147,11 +157,15 @@ body.playing .hero{display:none}
     <span class="pic" aria-hidden="true">🎈<small>🎈</small></span>
     <span><h2>גדול וקטן</h2><p>מי הגדול ומי הקטן? ומי הכי גדול במציאות?</p><span class="best" id="best-size"></span></span>
    </button>
+   <button class="game-card num" data-go="num">
+    <span class="pic" aria-hidden="true">1️⃣2️⃣3️⃣</span>
+    <span><h2>ספירה ומספרים</h2><p>סופרים עד 10, מכירים את המספרים ופותרים תרגילי חשבון עד 10!</p><span class="best" id="best-num"></span></span>
+   </button>
   </div>
   <div class="tips">
    <h3>להורים ולגננות</h3>
    <ul>
-    <li>לכל משחק שלוש רמות: 🐣 קל, 🐥 בינוני ו-🦉 קשה. כדאי להתחיל בקל, ואחרי 7 כוכבים ומעלה לעבור לרמה הבאה.</li>
+    <li>לכל משחק שלוש רמות: 🐣 קל, 🐥 בינוני ו-🦉 קשה, ולספירה ומספרים יש גם רמת 🏆 אלופים עם תרגילים במספרים בלבד. כדאי להתחיל בקל, ואחרי 7 כוכבים ומעלה לעבור לרמה הבאה.</li>
     <li>כל סבב כולל 10 שאלות. כוכב ⭐ מתקבל על תשובה נכונה בניסיון הראשון.</li>
     <li>לוחצים על 🔊 כדי לשמוע את השאלה שוב. אחרי כל תשובה מופיע הסבר קצר – כדאי לדבר עליו יחד.</li>
     <li>ביוצא דופן שאלו את הילד: "למה הוא לא שייך?" – זה החלק החשוב בתרגול.</li>
@@ -231,7 +245,11 @@ const GAMES={
  shapes:{t:'צבעים וצורות',pic:'🔴🟦🔺',d:['3 צבעים וצורות בסיסיים','עוד צבעים וצורות, ומה הצבע של הבננה?','צבע וצורה ביחד: איפה המשולש הכחול?']},
  size:{t:'גדול וקטן',pic:'🎈<small>🎈</small>',d:['2 תמונות: גדול או קטן?','3 תמונות: הכי גדול, הכי קטן','4 תמונות דומות בגודל, ומי גדול במציאות?']}
 };
-const LV=[['🐣','קל'],['🐥','בינוני'],['🦉','קשה']];
+const LV=[['🐣','קל'],['🐥','בינוני'],['🦉','קשה'],['🏆','אלופים']],LVF=['הקלה','הבינונית','הקשה','של האלופים'];
+GAMES.num={t:'ספירה ומספרים',pic:'1️⃣2️⃣3️⃣',d:['ספירה עד 5 והכרת המספרים 1–5','ספירה עד 10, מה בא אחרי, ואיפה יש יותר','חיבור וחיסור עד 10 בעזרת תמונות','תרגילי חשבון עד 10 במספרים בלבד']};
+const WORDS=['אפס','אחת','שתיים','שלוש','ארבע','חמש','שש','שבע','שמונה','תשע','עשר'];
+const COUNT_IT=[['🍎','תפוחים'],['🐟','דגים'],['🎈','בלונים'],['🍓','תותים'],['🚗','מכוניות'],['🐥','אפרוחים'],['🌸','פרחים'],
+ ['🧁','עוגות'],['⚽','כדורים'],['🦋','פרפרים'],['🍪','עוגיות'],['🐞','חיפושיות'],['🍌','בננות'],['🐸','צפרדעים']];
 const ROUND=10,PRAISE=['כל הכבוד!','מצוין!','יפה מאוד!','אלופים!','נהדר!','בדיוק!'];
 const $=id=>document.getElementById(id);
 const rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
@@ -298,7 +316,42 @@ function sizeQ(lv){
  const q=lv===1?`איפה ה${it[1]} ה${adj}?`:`איפה ה${it[1]} הכי ${adj}?`;
  return{q,say:q,prompt:null,opts:shuffle(opts),ans,why:`זה ה${it[1]} ${lv===1?'ה'+adj:'הכי '+adj}`}}
 
-const BUILD={opposites:oppQ,odd:oddQ,shapes:shapesQ,size:sizeQ};
+const range=(a,b)=>Array.from({length:b-a+1},(_,k)=>a+k);
+const items=(e,n)=>Array.from({length:n},()=>`<span>${e}</span>`).join('');
+const gone=(e,n)=>Array.from({length:n},()=>`<span class="gone"><i>${e}</i></span>`).join('');
+const numOpt=v=>[`<span class="num">${v}</span>`,WORDS[v],v];
+function numOpts(ans,n,lo,hi){ // answer + near distractors, shown in number order
+ const near=shuffle(range(lo,hi).filter(v=>v!==ans)).sort((a,b)=>Math.abs(a-ans)-Math.abs(b-ans)).slice(0,n+1);
+ const vals=[ans,...shuffle(near).slice(0,n-1)].sort((a,b)=>a-b),opts=vals.map(numOpt);
+ return{opts,ans:opts[vals.indexOf(ans)]}}
+function numQ(lv){
+ const t=pick([['count','count','digit'],['count','next','more'],['add','add','sub','sub','gap'],['add','sub','missing']][lv-1]);
+ const it=pick(COUNT_IT),e=it[0],n4=lv===1?3:4;
+ if(t==='count'){const max=lv===1?5:10,n=1+rnd(max),{opts,ans}=numOpts(n,n4,1,max);
+  return{q:`כמה ${it[1]} יש כאן?`,say:`כמה ${it[1]} יש כאן? בואו נספור`,prompt:[`<div class="cnt">${items(e,n)}</div>`,''],opts,ans,why:`ספרנו: ${range(1,n).join(', ')}`}}
+ if(t==='digit'){const n=1+rnd(5),{opts,ans}=numOpts(n,3,1,5);
+  return{q:`איפה המספר ${WORDS[n]}?`,say:`איפה המספר ${WORDS[n]}?`,prompt:null,opts,ans,hide:true,why:`זה המספר ${WORDS[n]}`}}
+ if(t==='next'){const n=1+rnd(9),{opts,ans}=numOpts(n+1,4,1,10);
+  return{q:'מה המספר הבא?',say:`מה בא אחרי ${n}?`,prompt:[`<span class="eqn" dir="ltr">${n>1?n-1+', ':''}${n}, ?</span>`,''],opts,ans,why:`אחרי ${n} בא ${n+1}`}}
+ if(t==='gap'){const n=2+rnd(8),{opts,ans}=numOpts(n,4,1,10);
+  return{q:'איזה מספר חסר?',say:`איזה מספר חסר בין ${n-1} ל${n+1}?`,prompt:[`<span class="eqn" dir="ltr">${n-1}, ?, ${n+1}</span>`,''],opts,ans,why:`${n-1}, ${n}, ${n+1}`}}
+ if(t==='more'){const more=Math.random()<.6;let a=1+rnd(8),b;do{b=1+rnd(8)}while(Math.abs(a-b)<2);
+  const opts=[a,b].map(v=>[`<span class="grp">${items(e,v)}</span>`,'',v]),ans=(more?a>b:a<b)?opts[0]:opts[1];
+  return{q:more?'איפה יש יותר?':'איפה יש פחות?',say:more?`איפה יש יותר ${it[1]}?`:`איפה יש פחות ${it[1]}?`,prompt:null,opts,ans,
+   why:`כאן ${ans[2]} וכאן ${ans===opts[0]?b:a}. ${ans[2]} זה ${more?'יותר':'פחות'}`}}
+ const pics=lv===3;
+ if(t==='add'){const c=2+rnd(9),a=1+rnd(c-1),b=c-a,{opts,ans}=numOpts(c,4,0,10),ex=`${a} + ${b} = ?`;
+  return{q:'כמה יש ביחד?',say:`${a} ועוד ${b}. כמה זה ביחד?`,
+   prompt:pics?[`<div class="cnt" dir="ltr"><span class="g">${items(e,a)}</span><b>+</b><span class="g">${items(e,b)}</span></div>`,`<span dir="ltr">${ex}</span>`]:[`<span class="eqn" dir="ltr">${ex}</span>`,''],
+   opts,ans,why:`${a} ועוד ${b} זה ${c}`}}
+ if(t==='sub'){const a=2+rnd(9),b=1+rnd(pics?a-1:a),c=a-b,{opts,ans}=numOpts(c,4,0,10),ex=`${a} − ${b} = ?`;
+  return{q:'כמה נשארו?',say:`היו ${a}, ${b} הלכו. כמה נשארו?`,
+   prompt:pics?[`<div class="cnt" dir="ltr">${items(e,c)}${gone(e,b)}</div>`,`<span dir="ltr">${ex}</span>`]:[`<span class="eqn" dir="ltr">${ex}</span>`,''],
+   opts,ans,why:`${a} פחות ${b} זה ${c}`}}
+ // missing addend: a + ? = c
+ const c=3+rnd(8),a=1+rnd(c-1),b=c-a,{opts,ans}=numOpts(b,4,0,10);
+ return{q:'איזה מספר חסר?',say:`${a} ועוד כמה זה ${c}?`,prompt:[`<span class="eqn" dir="ltr">${a} + ? = ${c}</span>`,''],opts,ans,why:`${a} ועוד ${b} זה ${c}`}}
+const BUILD={opposites:oppQ,odd:oddQ,shapes:shapesQ,size:sizeQ,num:numQ};
 
 /* ---------- flow ---------- */
 let mode,level,qs,i,stars,tries,cur;
@@ -307,12 +360,12 @@ function setHash(h){if(location.hash!==h)history.replaceState(null,'',h||locatio
 const best=(m,l)=>store.get(m+'-'+l);
 function levels(m){mode=m;const g=GAMES[m];if(window.speechSynthesis)speechSynthesis.cancel();
  $('lv-title').textContent=g.t;$('lv-pic').innerHTML=g.pic;
- $('lvls').innerHTML=LV.map((l,k)=>{const b=best(m,k+1);return`<button class="level" data-play="${m}-${k+1}">
+ $('lvls').innerHTML=g.d.map((d,k)=>{const l=LV[k],b=best(m,k+1);return`<button class="level" data-play="${m}-${k+1}">
   <span class="ic" aria-hidden="true">${l[0]}</span><span><h3>${l[1]}</h3><p>${g.d[k]}</p>
   <span class="dots">${b?'⭐ '+b+' / '+ROUND:'עוד לא שיחקתם'}</span></span></button>`}).join('');
  view('levels');setHash('#'+m)}
 function start(m,lv){mode=m;level=lv;i=0;stars=0;qs=[];const seen=new Set();let tries=0;
- while(qs.length<ROUND){const q=BUILD[m](lv);const key=q.q+q.ans[1]+q.ans[0];
+ while(qs.length<ROUND){const q=BUILD[m](lv);const key=q.q+(q.prompt?q.prompt[0]:'')+q.ans[0];
   if(seen.has(key)&&tries++<80)continue;if(qs.length&&qs[qs.length-1].q+qs[qs.length-1].ans[1]===q.q+q.ans[1]&&tries++<200)continue;seen.add(key);qs.push(q)}
  $('lv-chip').textContent=`${GAMES[m].t} · ${LV[lv-1][0]} ${LV[lv-1][1]}`;
  $('play').hidden=false;$('end').hidden=true;view('game');setHash(`#${m}-${lv}`);show()}
@@ -339,18 +392,18 @@ function choose(btn){const o=cur.opts[+btn.dataset.k];tries++;
 function finish(){i=ROUND;track();$('play').hidden=true;const e=$('end');e.hidden=false;
  const old=best(mode,level),b=Math.max(old,stars);store.set(mode+'-'+level,b);
  const title=stars>=9?'וואו! אלופי הגן!':stars>=6?'עבודה נהדרת!':'יופי של אימון!';
- const up=level<3,ready=stars>=7;
+ const up=level<GAMES[mode].d.length,ready=stars>=7;
  e.innerHTML=`<h2>${title}</h2><div class="stars">${'⭐'.repeat(stars)||'🌱'}</div>
   <p>אספתם ${stars} כוכבים מתוך ${ROUND} ברמה ${LV[level-1][1]}${old>stars?` · השיא שלכם: ${old}`:stars>old&&stars>0?' · שיא חדש! 🏆':''}</p>
-  ${up&&ready?`<p>אתם מוכנים לרמה ה${LV[level][1]==='בינוני'?'בינונית':'קשה'}! ${LV[level][0]}</p>`:''}
+  ${up&&ready?`<p>אתם מוכנים לרמה ${LVF[level]}! ${LV[level][0]}</p>`:''}
   <div class="row">${up&&ready?`<button class="btn big" data-play="${mode}-${level+1}">לרמה הבאה ${LV[level][0]}</button>`:''}
   <button class="btn ${up&&ready?'':'big'}" data-play="${mode}-${level}">שוב! 🔁</button>
   ${up&&!ready?`<button class="btn" data-play="${mode}-${level+1}">לרמה הבאה ${LV[level][0]}</button>`:''}
   <button class="btn" data-go="${mode}">🔙 רמות</button><button class="btn" id="end-home">🏠 בית</button></div>`;
  confetti(90);yay();speak(title+` אספתם ${stars} כוכבים`)}
 function home(){if(window.speechSynthesis)speechSynthesis.cancel();view('home');setHash('');
- for(const m in GAMES){const any=LV.some((l,k)=>best(m,k+1));
-  $('best-'+m).textContent=any?LV.map((l,k)=>`${l[0]} ${best(m,k+1)||'–'}`).join('  ·  '):''}}
+ for(const m in GAMES){const nl=GAMES[m].d.length,any=range(1,nl).some(k=>best(m,k));
+  $('best-'+m).textContent=any?range(1,nl).map(k=>`${LV[k-1][0]} ${best(m,k)||'–'}`).join('  ·  '):''}}
 
 document.addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t)return;
  if(t.dataset.go){tap();levels(t.dataset.go)}
@@ -361,7 +414,7 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('button');if(!t
  else if(t.id==='lv-btn'){tap();levels(mode)}
  else if(['home-btn','end-home','lv-home'].includes(t.id)){tap();home()}});
 function route(){const [m,l]=location.hash.slice(1).split('-');
- if(GAMES[m]&&['1','2','3'].includes(l))start(m,+l);else if(GAMES[m])levels(m);else home()}
+ if(GAMES[m]&&+l>=1&&+l<=GAMES[m].d.length)start(m,+l);else if(GAMES[m])levels(m);else home()}
 addEventListener('hashchange',route);
 route();
 }
