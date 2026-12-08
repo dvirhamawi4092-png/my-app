@@ -38,7 +38,7 @@ button:focus-visible,a:focus-visible{outline:4px solid var(--sky);outline-offset
 .game-card .pic{font-size:54px;line-height:1;background:var(--soft);border-radius:20px;padding:12px 14px;white-space:nowrap}
 .game-card h2{font-size:32px}.game-card p{margin:6px 0 0;color:var(--muted)}
 .game-card.opp .pic{background:#d8f0ff}.game-card.odd .pic{background:#ffe0e5}
-.game-card.shp .pic{background:#e9ddff}.game-card.siz .pic{background:#dff5d3}.game-card.num .pic{background:#ffe6c7}
+.game-card.shp .pic{background:#e9ddff}.game-card.siz .pic{background:#dff5d3}.game-card.num .pic{background:#ffe6c7}.game-card.abc .pic{background:#d6f3ef}
 .game-card .pic small{font-size:.5em}
 /* level picker */
 .lv-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding-top:20px}
@@ -58,6 +58,9 @@ button:focus-visible,a:focus-visible{outline:4px solid var(--sky);outline-offset
 .choice svg,.prompt svg{display:block}
 /* numbers */
 .num{font-family:"Secular One",sans-serif;line-height:1}
+.let{font-family:"Secular One",sans-serif;line-height:1}
+.game-card .pic .let,.lv-head .pic .let{color:#1d6f63}
+.word{font-family:"Secular One",sans-serif;font-size:clamp(64px,13vw,104px);line-height:1.1;letter-spacing:2px}
 .prompt .w:empty{display:none}
 .prompt .cnt{font-size:clamp(34px,7vw,50px);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 6px;max-width:min(560px,78vw);line-height:1.2;padding:6px 0}
 .prompt .cnt b{font-family:"Secular One",sans-serif;font-weight:400;font-size:1.2em;margin:0 12px;color:var(--coral)}
@@ -121,7 +124,7 @@ body.playing .hero{display:none}
  <div class="wrap">
   <div>
    <h1>גן הלמידה</h1>
-   <p>חמישה משחקים לילדי הגן: הפכים, יוצא דופן, צבעים וצורות, גדול וקטן, ספירה ומספרים – כל אחד בכמה רמות, מהקל אל הקשה. כל שאלה גם נקראת בקול 🔊</p>
+   <p>שישה משחקים לילדי הגן: הפכים, יוצא דופן, צבעים וצורות, גדול וקטן, ספירה ומספרים ואותיות – כל אחד בכמה רמות, מהקל אל הקשה. כל שאלה גם נקראת בקול 🔊</p>
    <a class="back-home" href="../">→ לכל האפליקציות</a>
   </div>
   <svg viewBox="0 0 480 260" role="img" aria-label="נדנדה: פיל גדול בצד אחד ועכבר קטן בצד השני">
@@ -161,11 +164,15 @@ body.playing .hero{display:none}
     <span class="pic" aria-hidden="true">1️⃣2️⃣3️⃣</span>
     <span><h2>ספירה ומספרים</h2><p>סופרים עד 10, מכירים את המספרים ופותרים תרגילי חשבון עד 10!</p><span class="best" id="best-num"></span></span>
    </button>
+   <button class="game-card abc" data-go="abc">
+    <span class="pic" aria-hidden="true"><span class="let">אבג</span></span>
+    <span><h2>אותיות</h2><p>מכירים את האותיות, מוצאים באיזו אות מתחילה מילה, ובסוף – קוראים מילים!</p><span class="best" id="best-abc"></span></span>
+   </button>
   </div>
   <div class="tips">
    <h3>להורים ולגננות</h3>
    <ul>
-    <li>לכל משחק שלוש רמות: 🐣 קל, 🐥 בינוני ו-🦉 קשה, ולספירה ומספרים יש גם רמת 🏆 אלופים עם תרגילים במספרים בלבד. כדאי להתחיל בקל, ואחרי 7 כוכבים ומעלה לעבור לרמה הבאה.</li>
+    <li>לכל משחק שלוש רמות: 🐣 קל, 🐥 בינוני ו-🦉 קשה, ולספירה ומספרים ולאותיות יש גם רמת 🏆 אלופים (תרגילים במספרים בלבד, קריאת מילים). כדאי להתחיל בקל, ואחרי 7 כוכבים ומעלה לעבור לרמה הבאה.</li>
     <li>כל סבב כולל 10 שאלות. כוכב ⭐ מתקבל על תשובה נכונה בניסיון הראשון.</li>
     <li>לוחצים על 🔊 כדי לשמוע את השאלה שוב. אחרי כל תשובה מופיע הסבר קצר – כדאי לדבר עליו יחד.</li>
     <li>ביוצא דופן שאלו את הילד: "למה הוא לא שייך?" – זה החלק החשוב בתרגול.</li>
@@ -351,7 +358,46 @@ function numQ(lv){
  // missing addend: a + ? = c
  const c=3+rnd(8),a=1+rnd(c-1),b=c-a,{opts,ans}=numOpts(b,4,0,10);
  return{q:'איזה מספר חסר?',say:`${a} ועוד כמה זה ${c}?`,prompt:[`<span class="eqn" dir="ltr">${a} + ? = ${c}</span>`,''],opts,ans,why:`${a} ועוד ${b} זה ${c}`}}
-const BUILD={opposites:oppQ,odd:oddQ,shapes:shapesQ,size:sizeQ,num:numQ};
+/* ---------- letters ---------- */
+GAMES.abc={t:'אותיות',pic:'<span class="let">אבג</span>',d:['מכירים 10 אותיות ראשונות','כל האותיות, ובאיזו אות מתחילה המילה?','אותיות דומות (ב/כ, ד/ר, ה/ח) ואיזו תמונה מתחילה ב...?','קוראים מילים קצרות ומתאימים לתמונה']};
+const LNAME={'א':'אלף','ב':'בית','ג':'גימל','ד':'דלת','ה':'הא','ו':'וו','ז':'זין','ח':'חית','ט':'טית','י':'יוד','כ':'כף','ל':'למד',
+ 'מ':'מם','נ':'נון','ס':'סמך','ע':'עין','פ':'פא','צ':'צדי','ק':'קוף','ר':'ריש','ש':'שין','ת':'תו'};
+const ALL_L=Object.keys(LNAME),EASY_L=['א','ב','ג','ד','ל','מ','ס','ש','ת','ע'];
+const LOOK=[['ב','כ','פ'],['ד','ר'],['ה','ח','ת'],['ו','ז','י'],['ג','נ'],['ס','ט','מ'],['ע','צ','ש'],['ק','ה']];
+const PICW=[['🦁','אריה'],['🍍','אננס'],['🚌','אוטובוס'],['🍌','בננה'],['🎈','בלון'],['🏠','בית'],['🦆','ברווז'],['🍦','גלידה'],['🥕','גזר'],
+ ['🐪','גמל'],['🎸','גיטרה'],['🐟','דג'],['🐻','דוב'],['🐝','דבורה'],['🚪','דלת'],['🏔️','הר'],['🌹','ורד'],['🦓','זברה'],['🐛','זחל'],
+ ['🐱','חתול'],['🐷','חזיר'],['🥛','חלב'],['🦚','טווס'],['📞','טלפון'],['🚜','טרקטור'],['🌙','ירח'],['🧒','ילד'],['🐶','כלב'],['⚽','כדור'],
+ ['🧢','כובע'],['🍋','לימון'],['❤️','לב'],['🚗','מכונית'],['🔑','מפתח'],['✂️','מספריים'],['🕯️','נר'],['🐜','נמלה'],['🐯','נמר'],['👟','נעל'],
+ ['🐴','סוס'],['📚','ספר'],['⛵','סירה'],['🌳','עץ'],['🎂','עוגה'],['🐭','עכבר'],['🐐','עז'],['🐘','פיל'],['🦋','פרפר'],['🌸','פרח'],['🐄','פרה'],
+ ['🐢','צב'],['🐸','צפרדע'],['🐦','ציפור'],['🐒','קוף'],['🌵','קקטוס'],['🦘','קנגורו'],['🚂','רכבת'],['🤖','רובוט'],['☀️','שמש'],['🐌','שבלול'],
+ ['🦊','שועל'],['🍫','שוקולד'],['🍎','תפוח'],['🍓','תות'],['🦜','תוכי'],['🐙','תמנון']];
+const READW=['דג','דוב','שמש','עץ','חתול','כלב','סוס','תפוח','פיל','ירח','לב','צב','בית','נר','תות','קוף','בלון','ורד','פרה','גזר','עז','נעל','ספר','פרח','דלת','הר']
+ .map(w=>PICW.find(x=>x[1]===w)).concat([['🔥','אש']]);
+const letOpt=l=>[`<span class="let">${l}</span>`,LNAME[l],l];
+function letterSet(ans,n,pool,alike){ // answer + distractors, look-alikes first when asked
+ const sim=alike?shuffle([...new Set(LOOK.filter(g=>g.includes(ans)).flat())].filter(l=>l!==ans)):[];
+ const rest=shuffle(pool.filter(l=>l!==ans&&!sim.includes(l)));
+ const opts=shuffle([ans,...sim.slice(0,n-1),...rest].slice(0,n)).map(letOpt);
+ return{opts,ans:opts.find(o=>o[2]===ans)}}
+function abcQ(lv){
+ const t=pick([['find'],['find','first','first'],['alike','first','pic'],['read']][lv-1]);
+ if(t==='find'||t==='alike'){
+  const pool=lv===1?EASY_L:ALL_L,l=t==='alike'?pick(LOOK.flat()):pick(pool),{opts,ans}=letterSet(l,lv===1?3:4,pool,t==='alike');
+  return{q:`איפה האות ${LNAME[l]}?`,say:`איפה האות ${LNAME[l]}?`,prompt:null,opts,ans,hide:true,why:`זו האות ${LNAME[l]}`}}
+ if(t==='first'){const w=pick(PICW),l=w[1][0],{opts,ans}=letterSet(l,lv===2?3:4,ALL_L,lv===3);
+  return{q:'באיזו אות מתחילה המילה?',say:`באיזו אות מתחילה המילה ${w[1]}?`,prompt:[w[0],''],opts,ans,hide:true,
+   why:`${w[1]} מתחילה באות ${LNAME[l]}`}}
+ if(t==='pic'){const l=pick([...new Set(PICW.map(w=>w[1][0]))]),w=pick(PICW.filter(x=>x[1][0]===l));
+  const sim=LOOK.filter(g=>g.includes(l)).flat();
+  const others=shuffle(PICW.filter(x=>x[1][0]!==l)).sort((a,b)=>sim.includes(b[1][0])-sim.includes(a[1][0]));
+  const used=new Set([l]),dis=[];for(const x of others){if(!used.has(x[1][0])){used.add(x[1][0]);dis.push(x)}if(dis.length===3)break}
+  return{q:`איזו תמונה מתחילה באות ${LNAME[l]}?`,say:`איזו תמונה מתחילה באות ${LNAME[l]}?`,prompt:[`<span class="let">${l}</span>`,''],
+   opts:shuffle([w,...dis]),ans:w,hide:true,why:`${w[1]} מתחילה באות ${LNAME[l]}`}}
+ // read a short word, pick its picture
+ const w=pick(READW),dis=shuffle(READW.filter(x=>x!==w)).slice(0,2);
+ return{q:'מה כתוב כאן?',say:'מה כתוב כאן? נסו לקרוא ולבחור את התמונה',prompt:[`<span class="word">${w[1]}</span>`,''],
+  opts:shuffle([w,...dis]),ans:w,hide:true,why:`כתוב: ${w[1]}`}}
+const BUILD={opposites:oppQ,odd:oddQ,shapes:shapesQ,size:sizeQ,num:numQ,abc:abcQ};
 
 /* ---------- flow ---------- */
 let mode,level,qs,i,stars,tries,cur;
