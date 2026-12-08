@@ -6,7 +6,7 @@
     try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
   };
   const data = Object.assign({ songs: [], log: {}, inst: "drums" }, load());
-  const save = () => localStorage.setItem(KEY, JSON.stringify(data));
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {} };
   const dayKey = (d = new Date()) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
@@ -97,7 +97,12 @@
     if (i < 0) return;
     if (e.target.closest(".status-btn")) data.songs[i].status = (data.songs[i].status + 1) % 3;
     else if (e.target.closest(".del")) {
-      if (!confirm(`למחוק את "${data.songs[i].title}"?`)) return;
+      const btn = e.target.closest(".del");
+      if (!btn.dataset.armed) { // second click within 3s confirms
+        btn.dataset.armed = "1"; btn.textContent = "למחוק?";
+        setTimeout(() => { delete btn.dataset.armed; btn.textContent = "✕"; }, 3000);
+        return;
+      }
       data.songs.splice(i, 1);
     } else return;
     save(); renderSongs();
@@ -138,7 +143,7 @@
   });
   $("#timer-save").addEventListener("click", () => {
     const min = elapsed() / 60000;
-    if (min < 0.05) { alert("עוד לא תרגלת. מפעילים את הטיימר ומתחילים 🙂"); return; }
+    if (min < 0.05) { $("#today-note").textContent = "עוד לא תרגלת. מפעילים את הטיימר ומתחילים 🙂"; return; }
     data.log[dayKey()] = (data.log[dayKey()] || 0) + min;
     save();
     clearInterval(tInt); tInt = null; tAcc = 0; tEl.textContent = "00:00"; tBtn.textContent = "התחלה";
