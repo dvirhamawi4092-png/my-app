@@ -1,0 +1,12 @@
+{
+  "name": "home-hub",
+  "version": "0.1.0",
+  "description": "מרכז הבית – ניהול מקומי של כל המכשירים ברשת הביתית",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "scan": "node scan.js",
+    "test": "node --test test/*.test.js"
+  }
+}
