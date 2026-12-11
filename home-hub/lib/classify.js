@@ -184,6 +184,10 @@ function classify(dev) {
 
   // Vendor.
   for (const [re, type, pts, why] of VENDOR_RULES) if (re.test(vendor)) add(type, pts, `${why} (${dev.vendorShort || vendor})`);
+  // A phone/tablet maker's device with nothing open and nothing advertised: almost always a phone or tablet
+  // (Samsung TVs, fridges and soundbars all expose services).
+  const silent = ports.size === 0 && !Object.keys(services).length && !descs.length;
+  if (silent && /samsung|xiaomi|oneplus|oppo|vivo mobile|motorola|huawei device|honor|realme|lenovo mobile|nothing tech/i.test(vendor)) add('phone', 5, 'יצרן טלפונים, ואין במכשיר שום שירות פתוח – אופייני לטלפון או טאבלט'), sub = sub || 'טלפון / טאבלט';
   if (/apple/i.test(vendor) && !at) add('phone', 2, 'Apple'), add('laptop', 2, 'Apple');
   if (/microsoft/i.test(vendor) && !(dev.netbios && dev.netbios.name)) add('console', 4, 'Microsoft (Xbox?)');
   if (dev.randomMac) {

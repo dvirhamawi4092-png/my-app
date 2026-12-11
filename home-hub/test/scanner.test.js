@@ -56,7 +56,8 @@ test('two networks: names, mesh units, uplink, double NAT, quiet to-do list', as
   assert.strictEqual(by('10.100.102.2').name, 'Deco S7 (החיבור לנתב הראשי)');
   assert.strictEqual(by('192.168.68.107').name, 'Samsung M2070 Series');
   const phones = r.devices.filter((d) => d.type === 'phone').map((d) => d.name);
-  assert.strictEqual(new Set(phones).size, 3, `distinct phone names: ${phones}`);
+  assert.strictEqual(new Set(phones).size, 4, `distinct phone names: ${phones}`);
+  assert.strictEqual(by('192.168.68.101').name, 'טלפון Samsung');
   assert.strictEqual(by('192.168.68.100').type, 'tv');
 
   assert.ok(r.doubleNat && r.doubleNat.certain);

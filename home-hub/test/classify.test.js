@@ -85,3 +85,10 @@ test('Names that are numbers, IDs or JSON are rejected', () => {
   assert.strictEqual(cleanName('Living Room TV'), 'Living Room TV');
   assert.strictEqual(cleanName('[TV] Samsung 7 Series'), 'Samsung 7 Series');
 });
+
+test('Silent Samsung device is a phone/tablet, Samsung with TV ports stays a TV', () => {
+  const r = both(base({ vendor: 'Samsung Electronics Co.,Ltd', vendorShort: 'Samsung' }));
+  assert.strictEqual(r.type, 'phone');
+  assert.strictEqual(r.name, 'טלפון Samsung');
+  assert.strictEqual(classify(base({ vendor: 'Samsung Electronics Co.,Ltd', ports: [8001, 8002] })).type, 'tv');
+});
