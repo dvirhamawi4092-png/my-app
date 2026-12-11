@@ -100,7 +100,7 @@ async function sweep(ips, { onProgress } = {}) {
 // Ports we check on every live device, with what they usually mean.
 const PORTS = [21, 22, 23, 53, 80, 81, 139, 443, 445, 515, 548, 554, 631, 1883, 2020, 3000, 3001, 3389, 5000, 5001,
   5555, 5900, 6466, 6467, 7000, 7100, 8000, 8001, 8002, 8008, 8009, 8060, 8080, 8081, 8443, 8554, 8888, 9000, 9100, 9197,
-  10001, 32400, 34567, 37777, 49152, 62078];
+  10001, 20001, 32400, 34567, 37777, 49152, 62078];
 
 async function scanPorts(ips, { ports = PORTS, timeoutMs = 800 } = {}) {
   const jobs = [];

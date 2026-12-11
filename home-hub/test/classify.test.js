@@ -92,3 +92,10 @@ test('Silent Samsung device is a phone/tablet, Samsung with TV ports stays a TV'
   assert.strictEqual(r.name, 'טלפון Samsung');
   assert.strictEqual(classify(base({ vendor: 'Samsung Electronics Co.,Ltd', ports: [8001, 8002] })).type, 'tv');
 });
+
+test('Deco in access-point mode (address from the ISP router) is an access point; Tapo camera is not', () => {
+  const r = both(base({ vendor: 'TP-LINK TECHNOLOGIES CO.,LTD.', vendorShort: 'TP-Link', gatewayVendor: 'Sagemcom Broadband SAS', ports: [80, 443] }));
+  assert.strictEqual(r.type, 'ap');
+  assert.strictEqual(r.name, 'נקודת גישה TP-Link');
+  assert.strictEqual(classify(base({ vendor: 'TP-LINK TECHNOLOGIES CO.,LTD.', ports: [443, 554, 2020] })).type, 'camera');
+});

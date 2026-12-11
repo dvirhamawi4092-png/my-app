@@ -184,6 +184,15 @@ function classify(dev) {
 
   // Vendor.
   for (const [re, type, pts, why] of VENDOR_RULES) if (re.test(vendor)) add(type, pts, `${why} (${dev.vendorShort || vendor})`);
+  // Network-gear maker, a management page, and none of the signs of a camera / plug / printer:
+  // a mesh unit or access point (e.g. a Deco in access-point mode, which gets its address from the ISP router).
+  const gearOnly = [...ports].every((p) => [22, 53, 80, 443, 1900, 8080, 8443, 20001, 20002].includes(p));
+  if (!dev.isGateway && !meshUnit && /tp-?link|netgear|asustek|linksys|tenda|mercusys|eero|ubiquiti|plume|cudy|d-link|zyxel|mikrotik/i.test(vendor)
+      && (ports.has(80) || ports.has(443)) && gearOnly && !Object.keys(services).length) {
+    add('ap', 8, `ציוד רשת של ${dev.vendorShort || vendor} עם דף ניהול, בלי סימנים של מצלמה או שקע חכם`);
+  }
+  for (const h of dev.http || []) if (/\bdeco\b/i.test(`${h.title} ${h.realm}`)) add('ap', 15, 'דף הניהול של Deco');
+
   // A phone/tablet maker's device with nothing open and nothing advertised: almost always a phone or tablet
   // (Samsung TVs, fridges and soundbars all expose services).
   const silent = ports.size === 0 && !Object.keys(services).length && !descs.length;
