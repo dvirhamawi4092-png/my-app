@@ -37,6 +37,8 @@ function castInfo(mdns) {
   return { model: typeof t.md === 'string' ? t.md : null, name: typeof t.fn === 'string' ? t.fn : null };
 }
 
+const NET_GEAR = /tp-?link|netgear|asustek|d-link|linksys|tenda|mercusys|eero|ubiquiti|google|amazon|plume|zyxel|huawei|xiaomi|cudy|mikrotik|aruba|ruckus|sagemcom|technicolor|arris|askey|sercomm|zte|nokia|arcadyan/i;
+
 const VENDOR_RULES = [
   [/hikvision|dahua|reolink|imou|ezviz|wyze|amcrest|hanwha|uniview|vivotek|axis communications/i, 'camera', 8, 'יצרן מצלמות'],
   [/sony interactive|nintendo/i, 'console', 10, 'יצרן קונסולות'],
@@ -92,6 +94,14 @@ function classify(dev) {
   const descs = (dev.ssdp && dev.ssdp.descriptions) || [];
 
   if (dev.isGateway) add('router', 50, 'זו הכתובת של הנתב (שער ברירת המחדל)');
+  if (dev.routerUplinkOf) add('router', 40, 'זה הצד השני של אחד הנתבים בבית (היציאה שמחוברת לנתב הראשי)');
+  // Extra units of a mesh system: same maker as this network's router, and that maker builds network gear.
+  let meshUnit = false;
+  if (!dev.isGateway && !dev.routerUplinkOf && dev.vendor && dev.gatewayVendor && dev.vendor === dev.gatewayVendor && NET_GEAR.test(dev.vendor)
+      && !(dev.ports || []).some((p) => [554, 2020, 9100, 631, 8008, 5555].includes(p))) {
+    add('ap', 22, `אותו יצרן כמו הנתב (${dev.vendorShort || dev.vendor}) – כנראה יחידה נוספת של מערכת ה-Wi-Fi`);
+    meshUnit = true;
+  }
   if (dev.isSelf) add(/^laptop-/i.test(dev.selfHostname || '') || dev.selfHasBattery ? 'laptop' : 'computer', 40, 'זה המחשב שעליו רץ מרכז הבית');
 
   // Apple devices: the TXT "model" field is decisive. AirPlay alone would make a Mac look like a speaker.
@@ -217,6 +227,7 @@ function classify(dev) {
     confidence,
     reasons: reasons.filter((r) => r.type === best).sort((a, b) => b.pts - a.pts).map((r) => r.why),
     scores,
+    meshUnit: meshUnit && best === 'ap',
   };
 }
 

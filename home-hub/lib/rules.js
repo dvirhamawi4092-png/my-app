@@ -64,7 +64,7 @@ function evaluate(scan) {
       });
     }
 
-    if (d.type === 'unknown' || d.confidence === 'low') {
+    if (d.type === 'unknown') {
       items.push({
         id: `identify:${d.id}`, level: 'info', deviceId: d.id,
         title: 'מכשיר שלא הצלחנו לזהות',
@@ -74,6 +74,23 @@ function evaluate(scan) {
         actions: [{ action: 'identify', label: 'תן שם וסוג' }],
       });
     }
+  }
+
+  const dn = scan.doubleNat;
+  if (dn) {
+    const routerName = dn.routerName || `הנתב ${dn.router}`;
+    const upName = dn.upstreamName || 'הנתב של ספק האינטרנט';
+    const isDeco = /deco/i.test(routerName);
+    items.push({
+      id: `double-nat:${dn.router}`, level: 'recommended',
+      title: 'יש בבית שתי רשתות נפרדות',
+      what: `${routerName} פועל כנתב נוסף מאחורי ${upName}, ולכן נוצרו שתי רשתות שלא רואות זו את זו.${dn.certain ? '' : ' (זיהוי סביר, לא ודאי.)'}`,
+      why: 'מכשירים ברשת אחת לא מוצאים מכשירים ברשת השנייה (הדפסה, העברת מסך לטלוויזיה, מרכז הבית עצמו). משחקים ושיחות וידאו עלולים לסבול מ"NAT כפול", ופתיחת פורטים מסובכת פי שניים.',
+      steps: isDeco
+        ? ['פתח את אפליקציית Deco בטלפון.', 'לחץ "עוד" (More) ← "מתקדם" (Advanced) ← "מצב פעולה" (Operation Mode).', 'בחר "נקודת גישה" (Access Point) ואשר. כל המכשירים יתנתקו לדקה ויתחברו מחדש.', 'שים לב: במצב הזה חלק מתכונות האפליקציה (בקרת הורים, HomeShield) לא זמינות. אם הן חשובות לך, אפשר במקום זה לבקש מהספק להעביר את הנתב שלו ל"מצב גשר" (Bridge).', 'בסיום לחץ "בדוק שוב".']
+        : ['היכנס להגדרות של הנתב הנוסף (הכפתור למטה).', 'חפש "מצב פעולה" / "Operation Mode" ובחר "נקודת גישה" (Access Point / AP / Bridge).', 'או: בקש מספק האינטרנט להעביר את הנתב שלו ל"מצב גשר" (Bridge).', 'בסיום לחץ "בדוק שוב".'],
+      actions: [{ action: 'open-url', label: 'פתח את דף הניהול של הנתב הנוסף', url: `http://${dn.router}/` }, { action: 'recheck', label: 'בדוק שוב' }],
+    });
   }
 
   if (scan.upnp && scan.upnp.mappings.length) {

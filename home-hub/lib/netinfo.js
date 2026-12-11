@@ -53,46 +53,58 @@ function candidateInterfaces() {
 // Virtual adapters (Hyper-V, WSL, VirtualBox, VMware, Docker, VPN) are skipped when a real one exists.
 const VIRTUAL = /vethernet|wsl|hyper-v|virtualbox|vmware|vmnet|docker|br-|veth|tailscale|zerotier|tun|tap|utun|loopback|npcap/i;
 
-async function detect() {
-  const ifaces = candidateInterfaces();
-  const gws = await defaultGateways();
-  let chosen = null;
-  let gateway = null;
-  for (const g of gws) {
-    const onLink = (i) => sameSubnet(i.ip, g.gateway, i.prefix);
-    const named = (i) => (g.iface ? i.ip === g.iface : g.ifname ? i.name === g.ifname : true);
-    const match = ifaces.find((i) => named(i) && onLink(i)) || ifaces.find(onLink);
-    if (match) { chosen = match; gateway = g.gateway; break; }
-  }
-  if (!chosen) {
-    const real = ifaces.filter((i) => !VIRTUAL.test(i.name));
-    chosen = real.find((i) => /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))/.test(i.ip)) || real[0] || ifaces[0] || null;
-  }
-  if (!chosen) return { ok: false, error: 'לא נמצא חיבור רשת פעיל במחשב הזה.' };
+const PRIVATE = /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/;
 
-  // Very large networks (/16 and up) are scanned only around this computer: the /24 it sits in.
-  let scanPrefix = chosen.prefix;
+function describe(iface, gateway, hostname) {
+  // Very large networks (/21 and bigger) are scanned only around this computer: the /24 it sits in.
+  let scanPrefix = iface.prefix;
   let note = null;
   if (scanPrefix < 22) {
     scanPrefix = 24;
-    note = `הרשת גדולה מאוד (/${chosen.prefix}), לכן נסרק רק האזור של המחשב הזה (/24).`;
+    note = `הרשת גדולה מאוד (/${iface.prefix}), לכן נסרק רק האזור של המחשב הזה (/24).`;
   }
   const mask = (0xffffffff << (32 - scanPrefix)) >>> 0;
-  const net = intToIp((ipToInt(chosen.ip) & mask) >>> 0);
+  const net = intToIp((ipToInt(iface.ip) & mask) >>> 0);
   return {
-    ok: true,
-    hostname: os.hostname(),
-    platform: process.platform,
-    ifaceName: chosen.name,
-    ip: chosen.ip,
-    mac: chosen.mac,
-    prefix: chosen.prefix,
-    scanPrefix,
-    range: `${net}/${scanPrefix}`,
-    gateway,
-    note,
-    otherInterfaces: ifaces.filter((i) => i !== chosen).map((i) => ({ name: i.name, ip: i.ip })),
+    ok: true, hostname, platform: process.platform, ifaceName: iface.name, ip: iface.ip, mac: iface.mac,
+    prefix: iface.prefix, scanPrefix, range: `${net}/${scanPrefix}`, gateway, note,
   };
 }
 
-module.exports = { detect, candidateInterfaces, defaultGateways };
+/**
+ * Every home network this computer is connected to (e.g. cable to the ISP router + Wi-Fi to a mesh),
+ * primary (the one used for the internet) first.
+ */
+async function detectAll() {
+  const ifaces = candidateInterfaces();
+  const gws = await defaultGateways();
+  const hostname = os.hostname();
+  const networks = [];
+  const used = new Set();
+  for (const g of gws) {
+    const onLink = (i) => sameSubnet(i.ip, g.gateway, i.prefix);
+    const named = (i) => (g.iface ? i.ip === g.iface : g.ifname ? i.name === g.ifname : true);
+    const match = ifaces.find((i) => !used.has(i) && named(i) && onLink(i)) || ifaces.find((i) => !used.has(i) && onLink(i));
+    if (match && !networks.some((n) => sameSubnet(n.ip, match.ip, Math.min(n.prefix, match.prefix)))) {
+      used.add(match);
+      networks.push(describe(match, g.gateway, hostname));
+    }
+  }
+  if (!networks.length) {
+    const real = ifaces.filter((i) => !VIRTUAL.test(i.name));
+    const chosen = real.find((i) => PRIVATE.test(i.ip)) || real[0] || ifaces[0];
+    if (chosen) networks.push(describe(chosen, null, hostname));
+  }
+  if (!networks.length) return { ok: false, error: 'לא נמצא חיבור רשת פעיל במחשב הזה.' };
+  // Only private home networks, never VPN / virtual adapters.
+  const homes = networks.filter((n, i) => i === 0 || (PRIVATE.test(n.ip) && !VIRTUAL.test(n.ifaceName)));
+  return { ok: true, networks: homes };
+}
+
+async function detect() {
+  const all = await detectAll();
+  if (!all.ok) return all;
+  return { ...all.networks[0], otherNetworks: all.networks.slice(1).map((n) => ({ ip: n.ip, range: n.range, gateway: n.gateway })) };
+}
+
+module.exports = { detect, detectAll, candidateInterfaces, defaultGateways };

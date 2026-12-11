@@ -29,8 +29,11 @@ function log(msg, progress) {
   fs.writeFileSync(reportFile, render(result, items));
 
   console.log(`\nנמצאו ${result.devices.length} מכשירים (${Math.round(result.durationMs / 1000)} שניות):\n`);
-  for (const d of result.devices) {
-    console.log(`  ${d.ip.padEnd(15)} ${d.icon}  ${d.typeHe.padEnd(12)} ${d.name}${d.vendorShort ? `  [${d.vendorShort}]` : ''}`);
+  for (const net of result.networks) {
+    if (result.networks.length > 1) console.log(`  — רשת ${net.range} —`);
+    for (const d of result.devices.filter((x) => x.network === net.range)) {
+      console.log(`  ${d.ip.padEnd(15)} ${d.icon}  ${d.typeHe.padEnd(12)} ${d.name}${d.vendorShort ? `  [${d.vendorShort}]` : ''}`);
+    }
   }
   const urgent = items.filter((i) => i.level === 'urgent').length;
   if (items.length) console.log(`\nלטיפול: ${urgent} דחוף, ${items.filter((i) => i.level === 'recommended').length} כדאי לטפל, ${items.filter((i) => i.level === 'info').length} לידיעתך.`);

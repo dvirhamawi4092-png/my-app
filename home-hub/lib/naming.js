@@ -18,8 +18,27 @@ function cleanName(raw) {
   if (/^[a-z]{0,3}\d{6,}$/i.test(s)) return null;
   if ((s.match(/\d/g) || []).length > s.length * 0.6) return null;
   if (GENERIC.test(s)) return null;
+  // Trailing serial numbers / IDs in brackets: "Samsung M2070 Series (SEC84251910C091)" -> "Samsung M2070 Series"
+  s = s.replace(/\s*[([]\s*(?=[A-Za-z0-9:-]*\d)[A-Za-z0-9:-]{8,}\s*[)\]]$/, '').trim();
   if (s.length > 48) s = s.slice(0, 46) + '…';
   return s;
+}
+
+/** A bare model code ("S7") says nothing. Add the maker: "Deco S7" (TP-Link mesh models) or "TP-Link S7". */
+function withMaker(name, dev) {
+  if (!name || name.length > 6 || /\s/.test(name)) return name;
+  if (/tp-?link/i.test(dev.vendor || '') && /^(X|XE|M|S|P|E|W|BE|HX|HC)\d{1,4}[A-Z]?$/i.test(name)) return `Deco ${name}`;
+  return dev.vendorShort && !name.toLowerCase().includes(dev.vendorShort.toLowerCase()) ? `${dev.vendorShort} ${name}` : name;
+}
+
+/** Several devices with the same automatic name get a number: "טלפון (כתובת פרטית) 2". */
+function dedupeNames(devices) {
+  const groups = new Map();
+  for (const d of devices) { const k = d.name; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d); }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    list.forEach((d, i) => { d.name = `${d.name} ${i + 1}`; });
+  }
 }
 
 /** Hostnames like "Danas-MacBook-Air" read better as "Danas MacBook Air". */
@@ -52,7 +71,7 @@ function autoName(dev, cls) {
   for (const h of (dev.mdns && dev.mdns.hostnames) || []) { const p = prettyHost(h); if (p) candidates.push({ name: p, source: 'mDNS' }); }
   for (const h of dev.http || []) if (h.title && !/login|log in|sign in|כניסה|index|welcome|redirect|loading|error|not found|unauthorized|forbidden/i.test(h.title)) push(h.title, 'דף ניהול');
 
-  if (candidates.length) return candidates[0];
+  if (candidates.length) return { ...candidates[0], name: withMaker(candidates[0].name, dev) };
   const t = TYPES[cls.type] || TYPES.unknown;
   if (dev.isSelf) return { name: 'המחשב הזה', source: 'זיהוי' };
   if (dev.isGateway) return { name: dev.vendorShort ? `הנתב (${dev.vendorShort})` : 'הנתב', source: 'זיהוי' };
@@ -61,4 +80,4 @@ function autoName(dev, cls) {
   return { name: dev.vendorShort ? `${t.he} ${dev.vendorShort}` : t.he, source: 'זיהוי' };
 }
 
-module.exports = { autoName, cleanName, prettyHost };
+module.exports = { autoName, cleanName, prettyHost, withMaker, dedupeNames };

@@ -14,6 +14,7 @@ function deviceCard(d) {
     d.model && ['דגם', esc(d.model)],
     ['יצרן', d.vendor ? esc(d.vendor) : d.randomMac ? 'לא ידוע – המכשיר משתמש בכתובת MAC פרטית (אקראית)' : 'לא ידוע'],
     ['כתובת IP', `<span class="pii">${esc(d.ip)}</span>`],
+    d.network && ['רשת', `<span class="pii">${esc(d.network)}</span>`],
     ['כתובת MAC', d.mac ? `<span class="pii">${esc(d.mac)}</span>${d.randomMac ? ' <span class="chip">פרטית / אקראית</span>' : ''}` : 'לא ידועה'],
     ['מקור השם', esc(d.nameSource)],
     d.rtt != null && ['זמן תגובה', `<span class="ltr">${d.rtt} ms</span>`],
@@ -67,6 +68,7 @@ h2{margin:28px 0 8px;font-size:20px}.dev{margin:8px 0;padding:0}.dev summary{dis
  <div class="card stat"><span class="mut">כדאי לטפל</span><b style="color:#ffa94d">${counts.recommended}</b></div>
  <div class="card stat"><span class="mut">המחשב · הנתב</span><b class="pii" style="font-size:16px;direction:ltr;text-align:right">${esc(n.ip)} · ${esc(n.gateway || '?')}</b><span class="mut pii" style="direction:ltr;display:block;text-align:right">${esc(n.range)}</span></div>
 </div>
+${(scan.networks || []).length > 1 ? `<p class="mut">המחשב מחובר ל-${scan.networks.length} רשתות, וכולן נסרקו: ${scan.networks.map((x) => `<span class="pii">${esc(x.range)}</span>`).join(' · ')}</p>` : ''}
 ${n.note ? `<p class="mut">${esc(n.note)}</p>` : ''}
 ${scan.ouiSource === 'none' ? '<p class="mut">⚠️ לא הצלחנו להוריד את רשימת היצרנים, לכן חלק מהמכשירים מוצגים בלי יצרן. זה יסתדר בסריקה הבאה כשיש אינטרנט.</p>' : ''}
 ${!scan.usedPing ? '<p class="mut">⚠️ פקודת ping לא זמינה במחשב הזה, השתמשנו בבדיקת חיבור במקום.</p>' : ''}
