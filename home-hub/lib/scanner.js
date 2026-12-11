@@ -12,6 +12,7 @@ const igd = require('./discovery/upnp-igd');
 const rtsp = require('./discovery/rtsp');
 const { OuiDb, shortVendor } = require('./oui');
 const { classify } = require('./classify');
+const { TYPES } = require('./types');
 const { autoName, dedupeNames } = require('./naming');
 const { run, pool, hostsInSubnet, sortIps, isRandomMac, normMac, sameSubnet } = require('./util');
 
@@ -130,6 +131,16 @@ async function merge(results, { battery = false, lookupVendors }) {
     const cls = classify(d);
     d.type = cls.type; d.typeHe = cls.typeHe; d.icon = cls.icon; d.sub = cls.sub; d.model = cls.model;
     d.confidence = cls.confidence; d.reasons = cls.reasons; d.meshUnit = cls.meshUnit;
+  }
+  // Siblings: an unidentified device from the same maker as access points we did identify, with only
+  // network-gear ports (or none), is one more unit of the same Wi-Fi system.
+  const GEAR_PORTS = [22, 53, 80, 443, 1900, 8080, 8443, 20001, 20002];
+  const apVendors = new Set(devices.filter((d) => d.type === 'ap' || d.meshUnit).map((d) => d.vendor).filter(Boolean));
+  for (const d of devices) {
+    if (d.type === 'unknown' && d.vendor && apVendors.has(d.vendor) && d.ports.every((p) => GEAR_PORTS.includes(p)) && !d.mdns) {
+      Object.assign(d, { type: 'ap', typeHe: TYPES.ap.he, icon: TYPES.ap.icon, confidence: 'medium' });
+      d.reasons = [`אותו יצרן כמו נקודות הגישה האחרות בבית (${d.vendorShort}), ואין בו שום שירות אחר – כנראה עוד יחידה של אותה מערכת Wi-Fi`];
+    }
   }
   for (const d of devices) { const nm = autoName(d, d); d.name = nm.name; d.nameSource = nm.source; }
   // Name extra mesh units and router uplinks after their main router.

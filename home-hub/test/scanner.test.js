@@ -70,3 +70,16 @@ test('two networks: names, mesh units, uplink, double NAT, quiet to-do list', as
   assert.ok(!ids.some((id) => id.startsWith('identify:mac:aa')), 'no to-do item for each private-MAC phone');
   assert.ok(items.length <= 3, `quiet list, got: ${ids}`);
 });
+
+test('Deco in access-point mode: three units, one without a management page', async () => {
+  const net = { range: '10.100.102.0/24', ip: '10.100.102.4', gateway: '10.100.102.1', hostname: 'DESKTOP-TEST', mac: '8c:1d:96:00:00:04' };
+  const r = await merge([{ info: net, hop2: null, upnp: null, devices: [
+    dev({ ip: '10.100.102.1', mac: '34:57:60:00:00:01', network: net.range, isGateway: true, ports: [53, 80, 443] }),
+    dev({ ip: '10.100.102.4', mac: net.mac, network: net.range, isSelf: true }),
+    dev({ ip: '10.100.102.2', mac: '50:91:e3:00:10:21', network: net.range, ports: [80, 443] }),
+    dev({ ip: '10.100.102.5', mac: '50:91:e3:00:20:31', network: net.range, ports: [] }),
+    dev({ ip: '10.100.102.6', mac: '50:91:e3:00:30:41', network: net.range, ports: [80, 443] }),
+  ] }], { lookupVendors });
+  for (const ip of ['10.100.102.2', '10.100.102.5', '10.100.102.6']) assert.strictEqual(r.devices.find((d) => d.ip === ip).type, 'ap', ip);
+  assert.strictEqual(r.doubleNat, null);
+});
