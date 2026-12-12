@@ -63,6 +63,7 @@ async function runScan(reason = 'schedule') {
     scanState.doubleNat = result.doubleNat || null;
     scanState.lastError = null;
     fs.writeFileSync(path.join(DATA, 'last-scan.json'), JSON.stringify(result));
+    try { todoNotify(); } catch (e) { log.warn('todo notify failed', e.message); }
     log.info(`scan done: ${result.devices.length} devices in ${Math.round(result.durationMs / 1000)}s`);
   } catch (e) {
     scanState.lastError = e.message;
@@ -164,6 +165,82 @@ function lastScan() {
   if (lastScanCache.at === scanState.lastAt && lastScanCache.data) return lastScanCache.data;
   try { lastScanCache = { at: scanState.lastAt, data: JSON.parse(fs.readFileSync(path.join(DATA, 'last-scan.json'), 'utf8')) }; } catch (e) { return null; }
   return lastScanCache.data;
+}
+
+// ---------- "לטיפול" (things to take care of) ----------
+const rules = require('./lib/rules');
+const WEEK = 7 * 24 * 3600 * 1000;
+
+function todoAll() {
+  const scan = DEMO ? (todoAll.demo = todoAll.demo || require('./test/fixtures/sample-network').sampleScan()) : lastScan();
+  const devices = registry.list();
+  return rules.evaluate({
+    devices,
+    doubleNat: scanState.doubleNat || (scan && scan.doubleNat) || null,
+    upnp: scan && scan.upnp,
+    network: scanState.networks[0] || (scan && scan.network) || null,
+    internet: { ...internet.summary(), connection: internetState().connection },
+    plan: settings.data.plan,
+    now: Date.now(),
+  });
+}
+
+function todoState() {
+  const t = settings.data.todo || {};
+  const now = Date.now();
+  const items = [];
+  const hidden = [];
+  for (const it of todoAll()) {
+    if (t.muted && t.muted[it.id]) hidden.push({ id: it.id, title: it.title, level: it.level, muted: true });
+    else if (t.snoozed && t.snoozed[it.id] > now) hidden.push({ id: it.id, title: it.title, level: it.level, until: t.snoozed[it.id] });
+    else items.push(it);
+  }
+  return { items, hidden };
+}
+
+/** After each scan: tell the user (Telegram) about new urgent problems, once each. */
+function todoNotify() {
+  const t = settings.data.todo || (settings.data.todo = {});
+  const items = todoState().items.filter((i) => i.level === 'urgent');
+  const first = !t.seen;
+  t.seen = t.seen || {};
+  for (const it of items) {
+    if (t.seen[it.id]) continue;
+    t.seen[it.id] = Date.now();
+    if (!first) notifier.onEvent({ kind: 'urgent', title: it.title });
+  }
+  settings.save();
+}
+
+async function fix(body) {
+  const id = String(body.id || '');
+  const action = String(body.action || '');
+  const t = settings.data.todo || (settings.data.todo = {});
+  t.muted = t.muted || {};
+  t.snoozed = t.snoozed || {};
+  if (action === 'snooze') { t.snoozed[id] = Date.now() + WEEK; settings.save(); return { ok: true, message: 'נזכיר לך בעוד שבוע' }; }
+  if (action === 'mute') { t.muted[id] = Date.now(); settings.save(); return { ok: true, message: 'לא נציג את זה שוב' }; }
+  if (action === 'unhide') { delete t.muted[id]; delete t.snoozed[id]; settings.save(); return { ok: true, message: 'הוחזר לרשימה' }; }
+  if (action === 'recheck') {
+    const started = !scanState.running;
+    if (started) runScan('recheck').then(scheduleScans);
+    return { ok: true, message: started ? 'בודק שוב… התוצאה תתעדכן כאן בעוד כדקה.' : 'כבר יש סריקה שרצה עכשיו.' };
+  }
+  if (action === 'speedtest') {
+    const started = !speed.running;
+    if (started) runSpeedtest('manual');
+    return { ok: true, message: started ? 'בדיקת המהירות התחילה. זה לוקח בערך 20 שניות.' : 'כבר יש בדיקה שרצה עכשיו.' };
+  }
+  if (action === 'adb-usb') {
+    if (body.confirm !== true) return { ok: false, error: 'נדרש אישור' };
+    const item = todoAll().find((i) => i.id === id);
+    const dev = item && item.deviceId && registry.get(item.deviceId);
+    if (!dev || !dev.ip) return { ok: false, error: 'המכשיר לא נמצא' };
+    log.info('fix: adb usb', dev.ip);
+    if (DEMO) return { ok: true, message: 'נשלחה פקודה לסגור את ADB ברשת (מצב הדגמה).' };
+    return { ok: true, message: await require('./lib/adb').closeAdb(dev.ip) };
+  }
+  return { ok: false, error: 'פעולה לא מוכרת' };
 }
 
 // ---------- access control ----------
@@ -275,6 +352,7 @@ async function state(req, url) {
     networks: scanState.networks.map((n) => ({ range: n.range, gateway: n.gateway, ip: n.ip })),
     internet: internetState(),
     telegram: telegramState(),
+    todo: todoState(),
     doubleNat: scanState.doubleNat,
     devices,
     rooms: registry.rooms(),
@@ -380,6 +458,15 @@ async function api(req, res, url) {
     const started = !speed.running;
     if (started) runSpeedtest('manual');
     return send(res, 202, { started });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/fix') {
+    const body = await readJson(req);
+    try {
+      return send(res, 200, await fix(body));
+    } catch (e) {
+      log.warn('fix failed', body.action, e.message);
+      return send(res, 200, { ok: false, error: e.message });
+    }
   }
   if (req.method === 'POST' && url.pathname === '/api/telegram') {
     const body = await readJson(req);

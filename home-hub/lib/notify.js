@@ -1,7 +1,7 @@
 'use strict';
 // Decides which events become a Telegram message, groups bursts into one message,
 // and keeps messages that could not be sent (no internet) to send them later.
-const DEFAULT_PREFS = { newDevice: true, internet: true, speedLow: true, presence: false, names: true };
+const DEFAULT_PREFS = { urgent: true, newDevice: true, internet: true, speedLow: true, presence: false, names: true };
 const MAX_QUEUE = 30;
 const MAX_PER_HOUR = 30;
 
@@ -48,6 +48,9 @@ class Notifier {
       case 'speed-low':
         if (!p.speedLow) return null;
         return `🐢 בדיקת מהירות אוטומטית: ${ev.down} מגה, רק ${ev.pct}% מה-${ev.plan} שהספק מבטיח.\nאם זה חוזר בכמה בדיקות, כדאי לבדוק עם מחשב בכבל ולפנות לספק עם ההיסטוריה ממסך "אינטרנט".`;
+      case 'urgent':
+        if (!p.urgent) return null;
+        return `🔴 נמצאה בעיה דחופה ברשת הביתית: ${ev.title}.\nפתח את מרכז הבית ← לטיפול, ושם כתוב מה עושים.`;
       case 'arrived':
       case 'left':
         if (!p.presence || !ev.name) return null;

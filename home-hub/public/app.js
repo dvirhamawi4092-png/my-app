@@ -71,9 +71,18 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 
 // ---------- shell ----------
 function nav() {
-  const badge = (id) => (id === 'devices' && S.data ? `<span class="badge">${S.data.devices.filter((d) => d.online).length}</span>` : '');
+  const badge = (id) => {
+    if (!S.data) return '';
+    if (id === 'devices') return `<span class="badge">${S.data.devices.filter((d) => d.online).length}</span>`;
+    if (id === 'todo') {
+      const its = S.data.todo.items;
+      const n = its.filter((i) => i.level !== 'info').length;
+      return n ? `<span class="badge ${its.some((i) => i.level === 'urgent') ? 'red' : 'orange'}">${n}</span>` : '';
+    }
+    return '';
+  };
   const side = NAV.map((n) => `<button class="nav ${ui.route === n.id ? 'on' : ''}" data-go="${n.id}" data-key="n-${n.id}"><span class="ni">${n.icon}</span>${n.he}${badge(n.id)}</button>`).join('');
-  const tabs = TABS.map((id) => NAV.find((n) => n.id === id)).map((n) => `<button class="${ui.route === n.id ? 'on' : ''}" data-go="${n.id}" data-key="t-${n.id}"><span class="ni">${n.icon}</span>${n.he}</button>`).join('')
+  const tabs = TABS.map((id) => NAV.find((n) => n.id === id)).map((n) => `<button class="${ui.route === n.id ? 'on' : ''}" data-go="${n.id}" data-key="t-${n.id}"><span class="ni">${n.icon}</span>${n.he}${n.id === 'todo' ? badge('todo') : ''}</button>`).join('')
     + `<button class="${!TABS.includes(ui.route) ? 'on' : ''}" data-act="more" data-key="t-more"><span class="ni">☰</span>עוד</button>`;
   return { side, tabs };
 }
@@ -127,6 +136,7 @@ SCREENS.home = () => {
   <div class="head"><div><p class="hello">${greeting()}, <span>הבית שלך</span></p><div class="mut">${esc(summary)}</div></div>
     <button class="btn" data-act="scan" ${d.scan.running ? 'disabled' : ''}>${d.scan.running ? '⏳ סורק…' : '🔄 סרוק עכשיו'}</button></div>
   ${meBanner()}
+  ${todoHome()}
   <div class="stats">
     <div class="card stat"><span class="mut">מחוברים עכשיו</span><b>${online.length}</b><span class="dim small">מתוך ${d.devices.length} מוכרים</span></div>
     <div class="card stat"><span class="mut">בבית עכשיו</span><b>${people.filter((p) => p.online).length}</b><span class="dim small">טלפונים ומחשבים ניידים</span></div>
@@ -191,7 +201,6 @@ function devCard(x) {
 function soon(title, icon, items) {
   return () => `<div class="head"><h1>${icon} ${title}</h1></div><div class="card soon"><div class="big">${icon}</div><h2>המסך הזה בבנייה</h2><p class="mut">הוא יגיע בשלבים הבאים, ויכלול:</p><ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul></div>`;
 }
-SCREENS.todo = soon('לטיפול', '🧰', ['כל הבעיות שנמצאו, לפי דחיפות', 'מה קרה, למה זה חשוב ומה עושים', 'כפתורים שמתקנים בפועל, "תזכיר לי בעוד שבוע" ו"זה בסדר"']);
 SCREENS.cameras = soon('מצלמות', '📷', ['הוספת מצלמה לפי יצרן או כתובת RTSP', 'בדיקת חיבור עם הודעות שגיאה ברורות', 'שידור חי']);
 SCREENS.map = soon('מפה', '🗺️', ['תוכנית הדירה', 'גרירת מכשירים לחדרים', 'מפת חום של ה-Wi-Fi']);
 SCREENS.security = soon('אבטחה', '🛡️', ['ציון בטיחות', 'דוח מלא של פורטים פתוחים, סיסמאות ועדכונים']);
@@ -335,8 +344,88 @@ function netStat() {
     <span class="dim small">${last ? `${mbps(last.down)} מגה${p != null ? ` · ${p}% מהחבילה` : ''}` : n.uptime24 != null ? `זמינות ${n.uptime24}%` : 'עוד לא נמדד'}</span></button>`;
 }
 
+// ---------- לטיפול ----------
+const LEVELS = {
+  urgent: { he: 'דחוף', icon: '🔴', cls: 'urgent' },
+  recommended: { he: 'כדאי לטפל', icon: '🟠', cls: 'rec' },
+  info: { he: 'לידיעתך', icon: '🔵', cls: 'info' },
+};
+
+function todoCard(it) {
+  const L = LEVELS[it.level];
+  const dev = it.deviceId && devById(it.deviceId);
+  return `<div class="card todo ${L.cls}" data-key="todo-${attr(it.id)}">
+    <div class="th"><span class="lvl ${L.cls}">${L.icon} ${L.he}</span>${dev ? `<button class="btn sm ghost" data-act="open" data-id="${attr(dev.id)}">${dev.icon} ${esc(dev.name)}</button>` : ''}</div>
+    <h2>${esc(it.title)}</h2>
+    <p><b>מה קרה:</b> ${esc(it.what)}</p>
+    <p class="mut"><b>למה זה חשוב:</b> ${esc(it.why)}</p>
+    ${it.details && it.details.length ? `<ul class="details pii">${it.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>` : ''}
+    <div class="sub-h">מה עושים:</div>
+    <ol class="steps">${it.steps.map((st) => `<li>${esc(st)}</li>`).join('')}</ol>
+    <div class="row-btns">${(it.actions || []).map((a, i) => `<button class="btn ${i === 0 ? 'pri' : ''}" data-act="fix" data-id="${attr(it.id)}" data-i="${i}" ${ui.busy ? 'disabled' : ''}>${esc(a.label)}</button>`).join('')}</div>
+    <div class="row-btns quiet"><button class="btn sm ghost" data-act="fix-snooze" data-id="${attr(it.id)}">⏰ תזכיר לי בעוד שבוע</button><button class="btn sm ghost" data-act="fix-mute" data-id="${attr(it.id)}">✓ זה בסדר, אל תציג שוב</button></div>
+  </div>`;
+}
+
+SCREENS.todo = () => {
+  const { items, hidden } = S.data.todo;
+  const n = items.length;
+  const groups = ['urgent', 'recommended', 'info'].map((lv) => [lv, items.filter((i) => i.level === lv)]).filter(([, l]) => l.length);
+  return `<div class="head"><div><h1>🧰 לטיפול</h1><div class="mut">${n ? `${n === 1 ? 'דבר אחד' : `${n} דברים`} שכדאי לבדוק, מהדחוף ביותר` : 'אין כרגע שום דבר לטפל בו'}</div></div>
+    <button class="btn" data-act="scan" ${S.data.scan.running ? 'disabled' : ''}>${S.data.scan.running ? '⏳ בודק…' : '🔄 בדוק הכל שוב'}</button></div>
+  ${n ? groups.map(([lv, list]) => `<div data-key="tg-${lv}"><div class="group-title">${LEVELS[lv].icon} ${LEVELS[lv].he} <span class="badge">${list.length}</span></div><div class="stack">${list.map(todoCard).join('')}</div></div>`).join('')
+    : `<div class="card empty" data-key="todo-empty"><div style="font-size:44px">🎉</div><h2>הכל תקין</h2><p class="mut">מרכז הבית בודק את הרשת כל ${S.data.scan.intervalMin} דקות. אם יימצא משהו, הוא יופיע כאן${S.data.telegram.stage === 'ready' ? ', ובעיה דחופה תגיע גם לטלגרם' : ''}.</p></div>`}
+  ${hidden.length ? `<details class="card hidden-list" data-key="todo-hidden"><summary class="mut">הוסתרו (${hidden.length})</summary>
+    ${hidden.map((h) => `<div class="hid" data-key="h-${attr(h.id)}"><span>${LEVELS[h.level].icon} ${esc(h.title)} <small class="mut">${h.muted ? '· סומן "זה בסדר"' : `· יחזור ב-${new Date(h.until).toLocaleDateString('he-IL')}`}</small></span><button class="btn sm ghost" data-act="fix-unhide" data-id="${attr(h.id)}">החזר לרשימה</button></div>`).join('')}</details>` : ''}`;
+};
+
+function todoHome() {
+  const its = S.data.todo.items.filter((i) => i.level !== 'info');
+  if (!its.length) return '';
+  const urgent = its.some((i) => i.level === 'urgent');
+  return `<div class="card banner todo-banner ${urgent ? 'urgent' : 'rec'}" data-key="todo-home"><div class="bi">${urgent ? '🔴' : '🟠'}</div>
+    <div class="bt"><b>${its.length === 1 ? 'יש דבר אחד לטיפול' : `יש ${its.length} דברים לטיפול`}</b><div class="mut small">${its.slice(0, 3).map((i) => esc(i.title)).join(' · ')}</div></div>
+    <button class="btn pri" data-go="todo">לטיפול</button></div>`;
+}
+
+function copyText(text) {
+  // navigator.clipboard works only on https or localhost; on the home address (http://10.x) fall back to the old way.
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => true, () => false);
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  ta.remove();
+  return Promise.resolve(ok);
+}
+
+async function fixCall(id, action, extra = {}) {
+  ui.busy = true; render();
+  try { const r = await api('/api/fix', { id, action, ...extra }); if (r.message) toast(r.message); } catch (err) { toast(err.message); } finally { ui.busy = false; await refresh(); }
+}
+
+async function runFix(it, a) {
+  if (a.action === 'copy-isp-message') {
+    if (await copyText(a.text)) toast('ההודעה הועתקה. הדבק אותה בצ\'אט או במייל של הספק.');
+    else { ui.modal = { title: 'העתק את ההודעה', text: a.text, ok: 'סגור', run: async () => {} }; render(); }
+    return;
+  }
+  if (a.action === 'open-url') { window.open(a.url, '_blank', 'noopener'); return; }
+  if (a.action === 'identify') { openDevice(it.deviceId, 'name'); return; }
+  if (a.action === 'go-internet') { go('internet'); return; }
+  if (a.confirm) {
+    ui.modal = { title: a.label, text: a.confirm, ok: 'כן, ' + a.label, danger: true, run: () => fixCall(it.id, a.action, { confirm: true }) };
+    render();
+    return;
+  }
+  await fixCall(it.id, a.action);
+  if (a.action === 'speedtest') go('internet');
+}
+
 // ---------- settings ----------
 const PREFS = [
+  ['urgent', 'נמצאה בעיה דחופה', 'למשל מצלמה בלי סיסמה, או מכשיר שאפשר להשתלט עליו מהרשת'],
   ['newDevice', 'מכשיר חדש הצטרף לרשת', 'הכי חשוב: כך תדע אם מישהו זר התחבר'],
   ['internet', 'האינטרנט נפל וחזר', 'ההודעה נשלחת כשהאינטרנט חוזר, עם משך הנפילה'],
   ['speedLow', 'המהירות נמוכה מחצי מהחבילה', 'רק בבדיקה האוטומטית'],
@@ -512,6 +601,14 @@ document.addEventListener('click', async (e) => {
     try { await api('/api/settings', { speedIntervalHours: Number(el.dataset.val) }); toast('נשמר'); } catch (err) { toast(err.message); }
     return refresh();
   }
+  if (act === 'fix') {
+    const it = S.data.todo.items.find((x) => x.id === el.dataset.id);
+    if (it) await runFix(it, it.actions[Number(el.dataset.i)]);
+    return;
+  }
+  if (act === 'fix-snooze') return fixCall(el.dataset.id, 'snooze');
+  if (act === 'fix-mute') return fixCall(el.dataset.id, 'mute');
+  if (act === 'fix-unhide') return fixCall(el.dataset.id, 'unhide');
   if (act === 'tg-find') {
     await tgCall({ action: 'find' }, (r) => (r.found ? `מחובר! שלחנו לך הודעה בטלגרם, ${r.chatName}.` : 'עוד לא קיבלנו ממך Start. פתח את הבוט בטלגרם, לחץ Start, ונסה שוב.'));
     return;

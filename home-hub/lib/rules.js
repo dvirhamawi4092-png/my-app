@@ -21,7 +21,7 @@ function evaluate(scan) {
   const byIp = new Map(scan.devices.map((d) => [d.ip, d]));
 
   for (const d of scan.devices) {
-    if (d.isSelf) continue;
+    if (d.isSelf || !d.ports) continue;
     const label = `${d.icon} ${d.name}`;
 
     if (d.ports.includes(23)) {
@@ -93,7 +93,7 @@ function evaluate(scan) {
     });
   }
 
-  if (scan.upnp && scan.upnp.mappings.length) {
+  if (scan.upnp && scan.upnp.mappings && scan.upnp.mappings.length) {
     const lines = scan.upnp.mappings.map((m) => {
       const target = byIp.get(m.internalIp);
       return `פורט ${m.external} (${m.protocol}) ← ${target ? target.name : m.internalIp}${m.description ? ` – "${m.description}"` : ''}`;
@@ -105,12 +105,95 @@ function evaluate(scan) {
       why: 'כל פורט פתוח הוא דלת שאנשים מבחוץ יכולים לדפוק עליה. בדרך כלל זה בסדר לקונסולות ותוכנות שיחה, אבל לא למצלמות ולמכשירים ישנים.',
       steps: ['עבור על הרשימה: אם אתה מזהה את כל המכשירים ומשתמש בהם (למשל קונסולה), לחץ "זה בסדר".', 'אם יש מכשיר שלא צריך גישה מבחוץ (מצלמה, NAS), כבה בו את "גישה מרחוק" או UPnP בהגדרות שלו.', 'אפשרות מחמירה: כבה UPnP בדף הניהול של הנתב (חלק מהקונסולות ישלימו על NAT מחמיר).'],
       details: lines,
-      actions: [{ action: 'open-url', label: 'פתח את דף הניהול של הנתב', url: `http://${scan.network.gateway}/` }, { action: 'recheck', label: 'בדוק שוב' }],
+      actions: [...(scan.network && scan.network.gateway ? [{ action: 'open-url', label: 'פתח את דף הניהול של הנתב', url: `http://${scan.network.gateway}/` }] : []), { action: 'recheck', label: 'בדוק שוב' }],
     });
   }
 
+  items.push(...evaluateHome(scan));
   const order = { urgent: 0, recommended: 1, info: 2 };
   return items.sort((a, b) => order[a.level] - order[b.level]);
 }
 
-module.exports = { evaluate, isIspDevice };
+const DAY = 24 * 3600 * 1000;
+const PRESENCE = new Set(['phone', 'laptop']);
+
+function hDur(ms) {
+  const m = Math.max(1, Math.round(ms / 60000));
+  if (m < 60) return m === 1 ? 'דקה' : `${m} דקות`;
+  const h = Math.round(m / 60);
+  return h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`;
+}
+
+/** Rules that need the hub's history, not just one scan: unstable devices, internet outages, speed. */
+function evaluateHome({ devices = [], internet = null, plan = null, now = Date.now() }) {
+  const items = [];
+
+  // A device that keeps dropping off the network (phones come and go on purpose, so they are left out).
+  for (const d of devices) {
+    if (PRESENCE.has(d.type) || d.isSelf || !d.availability) continue;
+    const day = d.availability.filter(([t]) => now - t < DAY);
+    let flips = 0;
+    for (let i = 1; i < day.length; i++) if (day[i][1] !== day[i - 1][1]) flips++;
+    if (flips < 8) continue;
+    const wired = d.isGateway || ['computer', 'nas', 'ap', 'router'].includes(d.type);
+    items.push({
+      id: `flapping:${d.id}`, level: 'recommended', deviceId: d.id,
+      title: `"${d.name}" מתנתק ומתחבר שוב ושוב`,
+      what: `${d.icon || ''} ${d.name} התנתק מהרשת וחזר ${Math.round(flips / 2)} פעמים ב-24 השעות האחרונות.`.trim(),
+      why: 'מכשיר שמתנתק כל הזמן לא עובד כמו שצריך: מצלמה מפספסת הקלטות, טלוויזיה נתקעת, מכשיר חכם לא מגיב מהאפליקציה.',
+      steps: wired
+        ? ['בדוק שהכבל של המכשיר מחובר היטב בשני הצדדים, ונסה כבל או שקע אחר בנתב.', 'כבה את המכשיר לחצי דקה והדלק שוב.', 'אם זה ממשיך, לחץ "תזכיר לי בעוד שבוע" ונבדוק שוב.']
+        : ['המכשיר כנראה רחוק מה-Wi-Fi: אם אפשר, קרב אליו את יחידת ה-Deco הקרובה (או הוסף יחידה).', 'כבה את המכשיר לחצי דקה והדלק שוב.', 'אם הוא כבה מעצמו בלילה (מצב חיסכון), זה תקין: לחץ "זה בסדר, אל תציג שוב".'],
+      actions: [{ action: 'identify', label: 'פתח את המכשיר' }],
+    });
+  }
+
+  if (internet) {
+    const out = (internet.outages || []).filter((o) => now - (o.end || now) < DAY);
+    if (out.length >= 3) {
+      const home = out.filter((o) => o.cause === 'home').length;
+      const total = out.reduce((a, o) => a + ((o.end || now) - o.start), 0);
+      items.push({
+        id: 'outages-24h', level: 'recommended',
+        title: `האינטרנט נפל ${out.length} פעמים ביממה האחרונה`,
+        what: `בסך הכל ${hDur(total)} בלי אינטרנט. ${home > out.length / 2 ? 'ברוב הפעמים גם הנתב לא ענה, אז הבעיה כנראה בבית.' : 'ברוב הפעמים הנתב ענה, אז הבעיה כנראה אצל הספק.'}`,
+        why: 'נפילות חוזרות פוגעות בשיחות וידאו, בעבודה מהבית ובמצלמות. ספק האינטרנט צריך לתקן את זה, ויומן הנפילות הוא ההוכחה.',
+        steps: home > out.length / 2
+          ? ['בדוק שהנתב מחובר לחשמל ישירות (לא דרך מפצל עמוס) ושכל הכבלים יושבים טוב.', 'כבה את הנתב לדקה והדלק שוב.', 'אם הנפילות ממשיכות: התקשר לספק ובקש בדיקה או החלפה של הנתב.']
+          : ['פתח את יומן הנפילות במסך "אינטרנט" וצלם אותו.', 'התקשר לספק או כתוב להם בצ\'אט: "האינטרנט נופל כמה פעמים ביום", ושלח את הצילום.', 'בקש בדיקת קו. אם זה לא נפתר, זו סיבה טובה לבקש פיצוי.'],
+        actions: [{ action: 'go-internet', label: 'פתח את יומן הנפילות' }],
+      });
+    }
+
+    const tests = (internet.speedtests || []).filter((t) => now - t.t < 7 * DAY).slice(0, 3);
+    if (plan && plan.down && tests.length >= 3 && tests.every((t) => t.down / plan.down < 0.5)) {
+      const avg = Math.round(tests.reduce((a, t) => a + t.down, 0) / tests.length);
+      items.push({
+        id: 'speed-low', level: 'recommended',
+        title: 'המהירות נמוכה ממה שאתה משלם עליו',
+        what: `ב-3 הבדיקות האחרונות נמדדו בממוצע ${avg} מגה, ${Math.round((avg / plan.down) * 100)}% מה-${plan.down} שהספק מבטיח.`,
+        why: 'אתה משלם על מהירות שלא מגיעה. לפעמים הסיבה בבית (Wi-Fi, כבל ישן, נתב), ולפעמים אצל הספק.',
+        steps: [
+          internet.connection === 'wifi' ? 'המחשב מחובר ב-Wi-Fi, וזה מגביל את הבדיקה. חבר אותו בכבל לנתב ובדוק שוב.' : 'בדוק שהכבל בין המחשב לנתב תקין (כבל ישן מגביל ל-100 מגה).',
+          'הפעל מחדש את הנתב ובדוק שוב בשעה שקטה (לא בערב).',
+          'אם המהירות עדיין נמוכה: פנה לספק עם היסטוריית הבדיקות ממסך "אינטרנט".',
+        ],
+        actions: [{ action: 'speedtest', label: 'בדוק מהירות עכשיו' }, { action: 'go-internet', label: 'פתח את ההיסטוריה' }],
+      });
+    }
+
+    if (!plan && (internet.checks24 || 0) > 0) {
+      items.push({
+        id: 'plan-missing', level: 'info',
+        title: 'לא הגדרת כמה מהירות הספק מבטיח',
+        what: 'בלי זה אי אפשר לדעת אם המהירות שנמדדת היא מה שאתה משלם עליו.',
+        why: 'כשהמהירות יורדת הרבה מתחת לחבילה, מרכז הבית יודיע לך, וזה הבסיס לבקש מהספק לתקן.',
+        steps: ['מצא בחשבונית או באתר של הספק את מהירות החבילה (למשל 1000 מגה).', 'לחץ "הגדר עכשיו" והקלד אותה.'],
+        actions: [{ action: 'go-internet', label: 'הגדר עכשיו' }],
+      });
+    }
+  }
+  return items;
+}
+
+module.exports = { evaluate, evaluateHome, isIspDevice };
