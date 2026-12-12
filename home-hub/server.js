@@ -249,16 +249,28 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.on('error', (e) => {
-  if (e.code === 'EADDRINUSE') { log.error(`port ${PORT} is busy – is the hub already running?`); console.error(`הפורט ${PORT} תפוס. כנראה מרכז הבית כבר פועל: http://localhost:${PORT}`); process.exit(2); }
-  log.error('server error', e);
-});
-
-server.listen(PORT, '0.0.0.0', () => {
+function onListening() {
   log.info(`home hub ${VERSION} listening on :${PORT}${DEMO ? ' (demo)' : ''}, data in ${DATA}`);
   console.log(`מרכז הבית פועל: http://localhost:${PORT}`);
   runScan('startup').then(scheduleScans);
+}
+
+// Listen on IPv6 + IPv4 together ('::'), so "localhost" works whichever one Windows tries first.
+// Where IPv6 is turned off, fall back to IPv4 only.
+let triedDualStack = false;
+server.on('error', (e) => {
+  if (!triedDualStack && ['EAFNOSUPPORT', 'EADDRNOTAVAIL', 'EINVAL'].includes(e.code)) {
+    triedDualStack = true;
+    log.warn('IPv6 not available, listening on IPv4 only');
+    server.listen(PORT, '0.0.0.0');
+    return;
+  }
+  if (e.code === 'EADDRINUSE') { log.error(`port ${PORT} is busy – is the hub already running?`); console.error(`הפורט ${PORT} תפוס. כנראה מרכז הבית כבר פועל: http://localhost:${PORT}`); process.exit(2); }
+  log.error('server error', e);
+  process.exit(1);
 });
+server.once('listening', onListening);
+server.listen({ port: PORT, host: '::', ipv6Only: false });
 
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { registry.store.saveNow(); events.store.saveNow(); settings.saveNow(); } catch (e) { /* ignore */ } process.exit(0); });
 process.on('uncaughtException', (e) => log.error('uncaught', e));

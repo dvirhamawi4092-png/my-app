@@ -8,15 +8,17 @@ $dst = Join-Path $env:LOCALAPPDATA 'HomeHub'
 
 function Say([string]$text, [string]$color = 'Gray') { Write-Host $text -ForegroundColor $color }
 
+# Is something listening on the hub's port? A plain TCP connection: no HTTP, no proxy, no IPv6 surprises.
 function Test-HubRunning {
+  $client = New-Object System.Net.Sockets.TcpClient
   try {
-    $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 -Uri "http://localhost:$port/api/state"
-    return $true
-  } catch {
-    if ($_.Exception.Response) { return $true }  # it answered, even if with an error
-    return $false
-  }
+    $task = $client.ConnectAsync('127.0.0.1', $port)
+    return ($task.Wait(1500) -and $client.Connected)
+  } catch { return $false } finally { $client.Close() }
 }
+
+# Talk to the hub on this computer directly, never through a proxy.
+[System.Net.WebRequest]::DefaultWebProxy = $null
 
 Say ''
 Say '  Home Hub - install / update' 'Cyan'
@@ -36,7 +38,7 @@ $sameFolder = ((Resolve-Path $src).Path.TrimEnd('\') -ieq $dst.TrimEnd('\'))
 if (Test-HubRunning) {
   Say '1/4  Stopping the running Home Hub...'
   try {
-    Invoke-RestMethod -Method Post -Uri "http://localhost:$port/api/shutdown" -ContentType 'application/json' -Body '{"confirm":true}' -TimeoutSec 5 | Out-Null
+    Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:$port/api/shutdown" -ContentType 'application/json' -Body '{"confirm":true}' -TimeoutSec 5 | Out-Null
   } catch { }
   for ($i = 0; $i -lt 20; $i++) { if (-not (Test-HubRunning)) { break }; Start-Sleep -Milliseconds 500 }
   if (Test-HubRunning) {
