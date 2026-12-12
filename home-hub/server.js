@@ -198,6 +198,19 @@ function todoState() {
   return { items, hidden };
 }
 
+function securityState() {
+  const muted = (settings.data.todo && settings.data.todo.muted) || {};
+  const scan = DEMO ? todoAll.demo : lastScan();
+  return require('./lib/security').securityReport({
+    devices: registry.list(),
+    items: todoAll().filter((i) => !muted[i.id]), // a snoozed problem still counts; one marked "זה בסדר" does not
+    muted,
+    upnp: scan ? scan.upnp : null,
+    telegram: telegramState(),
+    portInfo: PORT_INFO,
+  });
+}
+
 /** After each scan: tell the user (Telegram) about new urgent problems, once each. */
 function todoNotify() {
   const t = settings.data.todo || (settings.data.todo = {});
@@ -353,6 +366,7 @@ async function state(req, url) {
     internet: internetState(),
     telegram: telegramState(),
     todo: todoState(),
+    security: securityState(),
     doubleNat: scanState.doubleNat,
     devices,
     rooms: registry.rooms(),

@@ -203,7 +203,6 @@ function soon(title, icon, items) {
 }
 SCREENS.cameras = soon('מצלמות', '📷', ['הוספת מצלמה לפי יצרן או כתובת RTSP', 'בדיקת חיבור עם הודעות שגיאה ברורות', 'שידור חי']);
 SCREENS.map = soon('מפה', '🗺️', ['תוכנית הדירה', 'גרירת מכשירים לחדרים', 'מפת חום של ה-Wi-Fi']);
-SCREENS.security = soon('אבטחה', '🛡️', ['ציון בטיחות', 'דוח מלא של פורטים פתוחים, סיסמאות ועדכונים']);
 
 // ---------- internet ----------
 const NET_STATUS = {
@@ -422,6 +421,38 @@ async function runFix(it, a) {
   await fixCall(it.id, a.action);
   if (a.action === 'speedtest') go('internet');
 }
+
+// ---------- אבטחה ----------
+const RISK = { danger: { he: 'מסוכן', cls: 'bad' }, attention: { he: 'כדאי לדעת', cls: 'warn' }, ok: { he: 'תקין', cls: 'ok' } };
+
+SCREENS.security = () => {
+  const r = S.data.security;
+  const g = r.grade;
+  const devs = r.devices;
+  return `<div class="head"><div><h1>🛡️ אבטחה</h1><div class="mut">עד כמה הרשת הביתית שלך מוגנת, ומה פתוח בכל מכשיר</div></div></div>
+  <div class="stack">
+  <div class="card sec-hero ${g.cls}" data-key="sec-hero">
+    <div class="ring ${g.cls}" style="--p:${r.score}"><div><b>${r.score}</b><small>מתוך 100</small></div></div>
+    <div class="sh-t"><h2>${g.he}</h2><p class="mut">${esc(g.text)}</p>
+      ${r.lost.length ? `<details><summary class="mut small" style="cursor:pointer">למה לא 100?</summary><ul class="lost">${r.lost.map((l) => `<li><b>−${l.points}</b> ${esc(l.why)}</li>`).join('')}</ul></details>` : ''}</div>
+  </div>
+  <div class="card" data-key="sec-checks"><h2>בדיקות</h2><div class="checks">${r.checks.map((c) => `<div class="chk ${c.ok ? 'ok' : 'no'}" data-key="c-${c.id}"><span class="ci">${c.ok ? '✅' : '⚠️'}</span>
+    <span class="ct"><b>${esc(c.title)}</b><small class="mut">${esc(c.ok ? c.detail : c.bad)}</small></span>${!c.ok && c.go ? `<button class="btn sm" data-go="${c.go}">${c.go === 'todo' ? 'לטיפול' : 'להגדרות'}</button>` : ''}</div>`).join('')}</div></div>
+  <div class="card" data-key="sec-ports"><h2>מה פתוח בכל מכשיר</h2>
+    <p class="mut small">"פורט" הוא שירות שהמכשיר מציע לשאר הרשת, למשל דף ניהול או שיתוף קבצים. רוב השירותים תקינים ונחוצים. כאן מסומן מה כדאי להכיר.</p>
+    ${devs.length ? `<div class="sec-devs">${devs.map((d) => `<details class="sec-dev ${RISK[d.worst].cls}" data-key="sd-${attr(d.id)}" ${d.worst === 'danger' ? 'open' : ''}>
+      <summary><span class="sd-i">${d.icon}</span><span class="sd-n"><b>${esc(d.name)}</b><small class="mut">${esc(d.typeHe)} · ${d.ports.length === 1 ? 'שירות אחד' : `${d.ports.length} שירותים`}</small></span><span class="chip ${RISK[d.worst].cls}">${RISK[d.worst].he}</span></summary>
+      <div class="sd-ports">${d.ports.map((p) => `<div class="sp"><code>${p.port}</code><span>${esc(p.info)}${p.why ? `<small class="mut"> – ${esc(p.why)}</small>` : ''}</span><span class="chip ${RISK[p.risk].cls}">${RISK[p.risk].he}</span></div>`).join('')}
+      <button class="btn sm ghost" data-act="open" data-id="${attr(d.id)}">פתח את המכשיר</button></div></details>`).join('')}</div>`
+      : '<p class="mut">אף מכשיר לא מציע שירותים לרשת.</p>'}
+    <p class="mut small">${r.counts.devices - r.counts.withPorts} מכשירים נוספים לא מציעים שום שירות לרשת (טלפונים, למשל). זה הכי בטוח.</p></div>
+  <div class="card" data-key="sec-tips"><h2>עוד דרכים לשמור על הרשת</h2><ul class="tips">
+    <li><b>רשת נפרדת למכשירים חכמים:</b> ב-Deco יש "רשת IoT". אם תחבר אליה את המכשירים החכמים (שקעים, תמי 4, מזגן), מכשיר חכם פרוץ יתקשה יותר להגיע למחשבים ולטלפונים.</li>
+    <li><b>רשת אורחים:</b> באפליקציית Deco ← Wi-Fi ← "רשת אורחים". תן לאורחים אותה, במקום את הסיסמה של הבית.</li>
+    <li><b>עדכונים:</b> פעם בכמה חודשים בדוק באפליקציית Deco ובטלוויזיות שיש עדכון תוכנה, והתקן.</li>
+  </ul><p class="mut small">את הסיסמאות של הרשת ושל הנתב מרכז הבית לא בודק, כי הוא לא מבקש ולא שומר אותן.</p></div>
+  </div>`;
+};
 
 // ---------- settings ----------
 const PREFS = [
