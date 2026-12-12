@@ -19,9 +19,15 @@ async function ping(ip, timeoutMs = 700) {
     : process.platform === 'darwin'
       ? await run('ping', ['-c', '1', '-t', '1', ip], { timeout: timeoutMs + 3000 })
       : await run('ping', ['-c', '1', '-W', '1', ip], { timeout: timeoutMs + 3000 });
-  // "TTL=" appears only in real echo replies, in every Windows language.
-  const m = r.out.match(/time[=<]\s*([\d.]+)\s*ms|זמן[=<]\s*([\d.]+)/i);
-  return { alive: /ttl[=\s]/i.test(r.out), rtt: m ? Number(m[1] || m[2]) : null };
+  return parsePing(r.out);
+}
+
+/** "TTL=" appears only in real echo replies, in every Windows language; the time is the number before "ms" on that line. */
+function parsePing(out) {
+  const line = String(out).split(/\r?\n/).find((l) => /ttl[=\s]/i.test(l));
+  if (!line) return { alive: false, rtt: null };
+  const m = line.match(/[=<]\s*([\d.]+)\s*ms/i);
+  return { alive: true, rtt: m ? Number(m[1]) : null };
 }
 
 /** TCP connect. 'open' = connected, 'closed' = refused (host is up), 'none' = no answer. */
@@ -113,4 +119,4 @@ async function scanPorts(ips, { ports = PORTS, timeoutMs = 800 } = {}) {
   return open;
 }
 
-module.exports = { sweep, scanPorts, readArp, tcpProbe, ping, PORTS };
+module.exports = { sweep, scanPorts, readArp, tcpProbe, ping, parsePing, hasPing, PORTS };
