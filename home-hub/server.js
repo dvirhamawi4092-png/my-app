@@ -200,6 +200,16 @@ async function api(req, res, url) {
   if (req.method === 'GET' && url.pathname === '/api/whoami') {
     return send(res, 200, { ip: clientIp(req), device: await whoIs(req, url) });
   }
+  // Used by the install / update script to stop the hub before replacing its files. This computer only.
+  if (req.method === 'POST' && url.pathname === '/api/shutdown') {
+    const body = await readJson(req);
+    if (!isLocal(clientIp(req)) || body.confirm !== true) return send(res, 403, { error: 'forbidden' });
+    send(res, 200, { ok: true });
+    log.info('shutdown requested (install / update)');
+    try { registry.store.saveNow(); events.store.saveNow(); settings.saveNow(); } catch (e) { /* ignore */ }
+    setTimeout(() => process.exit(0), 200);
+    return undefined;
+  }
   if (req.method === 'POST' && url.pathname === '/api/scan') {
     await readJson(req);
     const started = !scanState.running;
@@ -240,7 +250,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.on('error', (e) => {
-  if (e.code === 'EADDRINUSE') { log.error(`port ${PORT} is busy – is the hub already running?`); console.error(`הפורט ${PORT} תפוס. כנראה מרכז הבית כבר פועל: http://localhost:${PORT}`); process.exit(1); }
+  if (e.code === 'EADDRINUSE') { log.error(`port ${PORT} is busy – is the hub already running?`); console.error(`הפורט ${PORT} תפוס. כנראה מרכז הבית כבר פועל: http://localhost:${PORT}`); process.exit(2); }
   log.error('server error', e);
 });
 
