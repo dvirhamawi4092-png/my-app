@@ -119,8 +119,8 @@ class InternetMonitor {
     let status = 'unknown';
     if (last && now - last.t < GAP_MS) {
       if (this.currentOutage) status = 'down';
-      else if (last.loss === 100) status = 'flaky';
-      else if ((latNow != null && latNow > SLOW_MS) || recent.filter((x) => x.loss === 100).length >= 2) status = 'slow';
+      else if (last.loss === 100 || recent.filter((x) => x.loss === 100).length >= 2) status = 'flaky'; // dropping in and out
+      else if (latNow != null && latNow > SLOW_MS) status = 'slow';
       else status = 'up';
     }
     // 96 slots of 15 minutes, oldest first.

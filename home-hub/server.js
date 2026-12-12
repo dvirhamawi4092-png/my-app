@@ -24,6 +24,8 @@ const settings = new JsonStore(path.join(DATA, 'settings.json'), {
   version: 1,
   scanIntervalMin: 5,
   lanAccess: true, // phones and computers on the home network may open the hub
+  plan: null,              // what the ISP promises: { down, up } in Mbps (asked once in the Internet screen)
+  speedIntervalHours: 6,   // automatic speed test; 0 = only when asked
 });
 const registry = new Registry(DATA);
 const events = new EventLog(DATA);
@@ -67,6 +69,90 @@ function scheduleScans() {
   clearTimeout(scanTimer);
   const every = Math.max(2, Number(settings.data.scanIntervalMin) || 5) * 60 * 1000;
   scanTimer = setTimeout(async () => { await runScan(); scheduleScans(); }, every);
+}
+
+// ---------- internet ----------
+const { InternetMonitor, cgnatStatus } = require('./lib/internet');
+const STARTED = Date.now();
+
+function duration(ms) {
+  const m = Math.max(1, Math.round(ms / 60000));
+  if (m < 60) return m === 1 ? 'דקה' : `${m} דקות`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  const hs = h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`;
+  return r ? `${hs} ו-${r === 1 ? 'דקה' : `${r} דקות`}` : hs;
+}
+
+const internet = new InternetMonitor(DATA, {
+  gateway: () => (scanState.networks[0] && scanState.networks[0].gateway) || null,
+  probe: DEMO ? require('./lib/internet-demo').probe : undefined,
+  onEvent(ev) {
+    if (ev.kind === 'internet-down') {
+      events.add({ kind: ev.kind, level: 'bad', text: ev.cause === 'home' ? 'האינטרנט נפל – גם הנתב לא עונה, כך שהבעיה כנראה בבית' : 'האינטרנט נפל – הנתב עונה, כך שהבעיה כנראה אצל הספק' });
+      log.warn('internet down', ev.cause);
+    }
+    if (ev.kind === 'internet-up') {
+      events.add({ kind: ev.kind, level: 'good', text: ev.unknownEnd ? 'האינטרנט חזר (מרכז הבית לא פעל חלק מהזמן, אז משך הנפילה לא ידוע)' : `האינטרנט חזר אחרי ${duration(ev.durationMs)}` });
+      log.info('internet up after', Math.round(ev.durationMs / 1000), 's');
+    }
+  },
+});
+if (DEMO) require('./lib/internet-demo').seed(internet);
+
+const speed = { running: false, phase: null, mbps: null, startedAt: null, error: null };
+async function runSpeedtest(reason) {
+  if (speed.running) return false;
+  Object.assign(speed, { running: true, phase: 'start', mbps: null, startedAt: Date.now(), error: null });
+  log.info('speed test start', reason);
+  try {
+    const onProgress = (p) => { speed.phase = p.phase; if (p.mbps != null) speed.mbps = Math.round(p.mbps); };
+    const r = DEMO ? await require('./lib/internet-demo').speedtest(onProgress) : await require('./lib/speedtest').speedtest({ onProgress });
+    const rec = { t: r.t, durationMs: r.durationMs, method: r.method, down: r.down, up: r.up, ping: r.ping, jitter: r.jitter, server: r.server, isp: r.isp, publicIp: r.publicIp, ooklaAvailable: r.ooklaAvailable, auto: reason === 'auto' };
+    internet.addSpeedtest(rec);
+    const plan = settings.data.plan && settings.data.plan.down;
+    const pct = plan ? ` (${Math.round((r.down / plan) * 100)}% מהחבילה)` : '';
+    events.add({ kind: 'speedtest', level: 'info', text: `בדיקת מהירות${reason === 'auto' ? ' אוטומטית' : ''}: ${Math.round(r.down)} מגה הורדה${pct}, ${Math.round(r.up)} מגה העלאה` });
+    log.info(`speed test done: ${r.method} down ${r.down} up ${r.up} ping ${r.ping}`);
+  } catch (e) {
+    speed.error = e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN' ? 'אין חיבור לאינטרנט, לכן הבדיקה לא רצה.' : `הבדיקה נכשלה: ${e.message}`;
+    log.error('speed test failed', e);
+  } finally {
+    speed.running = false;
+    speed.phase = null;
+  }
+  return true;
+}
+
+// Automatic speed test: not in the first 10 minutes (startup is busy), not while the internet is down.
+setInterval(() => {
+  const every = Number(settings.data.speedIntervalHours) || 0;
+  if (!every || speed.running || Date.now() - STARTED < 10 * 60000) return;
+  const last = internet.data.speedtests[internet.data.speedtests.length - 1];
+  if (last && Date.now() - last.t < every * 3600000) return;
+  if (internet.summary().status === 'down') return;
+  runSpeedtest('auto');
+}, 5 * 60000).unref();
+
+function internetState() {
+  const sum = internet.summary();
+  const lastSpeed = sum.speedtests[0] || null;
+  const scan = DEMO ? { upnp: { externalIp: '100.72.13.5' } } : lastScan();
+  const net0 = scanState.networks[0] || {};
+  return {
+    ...sum,
+    speed: { ...speed },
+    plan: settings.data.plan,
+    speedIntervalHours: settings.data.speedIntervalHours,
+    cgnat: cgnatStatus({ wanIp: scan && scan.upnp ? scan.upnp.externalIp : null, publicIp: lastSpeed ? lastSpeed.publicIp : null, hop2: scan ? scan.hop2 : null }),
+    connection: net0.ifaceName ? (/wi-?fi|wlan|wireless|אלחוט/i.test(net0.ifaceName) ? 'wifi' : 'wired') : null,
+  };
+}
+let lastScanCache = { at: 0, data: null };
+function lastScan() {
+  if (lastScanCache.at === scanState.lastAt && lastScanCache.data) return lastScanCache.data;
+  try { lastScanCache = { at: scanState.lastAt, data: JSON.parse(fs.readFileSync(path.join(DATA, 'last-scan.json'), 'utf8')) }; } catch (e) { return null; }
+  return lastScanCache.data;
 }
 
 // ---------- access control ----------
@@ -176,6 +262,7 @@ async function state(req, url) {
     host: { name: os.hostname(), urls: phoneUrls() },
     scan: { running: scanState.running, progress: scanState.progress, lastAt: scanState.lastAt, lastDurationMs: scanState.lastDurationMs, lastError: scanState.lastError, intervalMin: settings.data.scanIntervalMin },
     networks: scanState.networks.map((n) => ({ range: n.range, gateway: n.gateway, ip: n.ip })),
+    internet: internetState(),
     doubleNat: scanState.doubleNat,
     devices,
     rooms: registry.rooms(),
@@ -206,7 +293,7 @@ async function api(req, res, url) {
     if (!isLocal(clientIp(req)) || body.confirm !== true) return send(res, 403, { error: 'forbidden' });
     send(res, 200, { ok: true });
     log.info('shutdown requested (install / update)');
-    try { registry.store.saveNow(); events.store.saveNow(); settings.saveNow(); } catch (e) { /* ignore */ }
+    try { registry.store.saveNow(); events.store.saveNow(); settings.saveNow(); internet.store.saveNow(); } catch (e) { /* ignore */ }
     setTimeout(() => process.exit(0), 200);
     return undefined;
   }
@@ -215,6 +302,30 @@ async function api(req, res, url) {
     const started = !scanState.running;
     if (started) runScan('manual').then(scheduleScans);
     return send(res, 202, { started });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/speedtest') {
+    await readJson(req);
+    const started = !speed.running;
+    if (started) runSpeedtest('manual');
+    return send(res, 202, { started });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/settings') {
+    const body = await readJson(req);
+    if ('plan' in body) {
+      const down = Number(body.plan && body.plan.down);
+      const up = Number(body.plan && body.plan.up);
+      if (body.plan === null) settings.data.plan = null;
+      else if (down > 0 && down <= 100000) settings.data.plan = { down: Math.round(down), up: up > 0 && up <= 100000 ? Math.round(up) : null };
+      else return send(res, 400, { error: 'מהירות החבילה צריכה להיות מספר במגה, למשל 1000' });
+    }
+    if ('speedIntervalHours' in body) {
+      const h = Number(body.speedIntervalHours);
+      if (![0, 1, 3, 6, 12, 24].includes(h)) return send(res, 400, { error: 'תדירות לא חוקית' });
+      settings.data.speedIntervalHours = h;
+    }
+    settings.save();
+    log.info('settings updated', Object.keys(body).join(','));
+    return send(res, 200, { ok: true });
   }
   if (req.method === 'POST' && m) {
     const id = decodeURIComponent(m[1]);
@@ -253,6 +364,7 @@ function onListening() {
   log.info(`home hub ${VERSION} listening on :${PORT}${DEMO ? ' (demo)' : ''}, data in ${DATA}`);
   console.log(`מרכז הבית פועל: http://localhost:${PORT}`);
   runScan('startup').then(scheduleScans);
+  internet.start(DEMO ? 10000 : 60000);
 }
 
 // Listen on IPv6 + IPv4 together ('::'), so "localhost" works whichever one Windows tries first.
@@ -272,6 +384,6 @@ server.on('error', (e) => {
 server.once('listening', onListening);
 server.listen({ port: PORT, host: '::', ipv6Only: false });
 
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { registry.store.saveNow(); events.store.saveNow(); settings.saveNow(); } catch (e) { /* ignore */ } process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { registry.store.saveNow(); events.store.saveNow(); settings.saveNow(); internet.store.saveNow(); } catch (e) { /* ignore */ } process.exit(0); });
 process.on('uncaughtException', (e) => log.error('uncaught', e));
 process.on('unhandledRejection', (e) => log.error('unhandled', e));

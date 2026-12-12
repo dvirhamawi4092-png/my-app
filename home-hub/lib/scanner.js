@@ -184,6 +184,7 @@ async function scan({ dataDir = path.join(__dirname, '..', 'data'), log = () => 
     network: networks[0],
     networks,
     usedPing: results.every((r) => r.usedPing),
+    hop2: results[0].hop2 || null,
     ouiSource: oui.db ? 'ieee' : Object.keys(oui.cache).length ? 'macvendors' : 'none',
     ouiError: oui.downloadError || null,
     upnp: primary.upnp,

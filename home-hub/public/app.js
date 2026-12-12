@@ -20,6 +20,7 @@ const ui = {
   search: '', group: 'type', show: 'all', typeFilter: null,
   drawer: null, draft: null, modal: null, toast: null, more: false,
   photo: localStorage.getItem('hub.photo') === '1',
+  plan: null, // the plan form while it is being filled: { down, up }
 };
 
 // ---------- helpers ----------
@@ -128,6 +129,7 @@ SCREENS.home = () => {
   <div class="stats">
     <div class="card stat"><span class="mut">מחוברים עכשיו</span><b>${online.length}</b><span class="dim small">מתוך ${d.devices.length} מוכרים</span></div>
     <div class="card stat"><span class="mut">בבית עכשיו</span><b>${people.filter((p) => p.online).length}</b><span class="dim small">טלפונים ומחשבים ניידים</span></div>
+    ${netStat()}
     <div class="card stat"><span class="mut">סריקה אחרונה</span><b style="font-size:20px">${d.scan.lastAt ? ago(d.scan.lastAt) : '—'}</b><span class="dim small">כל ${d.scan.intervalMin} דקות</span></div>
   </div>
   <div class="grid g2">
@@ -191,9 +193,147 @@ function soon(title, icon, items) {
 SCREENS.todo = soon('לטיפול', '🧰', ['כל הבעיות שנמצאו, לפי דחיפות', 'מה קרה, למה זה חשוב ומה עושים', 'כפתורים שמתקנים בפועל, "תזכיר לי בעוד שבוע" ו"זה בסדר"']);
 SCREENS.cameras = soon('מצלמות', '📷', ['הוספת מצלמה לפי יצרן או כתובת RTSP', 'בדיקת חיבור עם הודעות שגיאה ברורות', 'שידור חי']);
 SCREENS.map = soon('מפה', '🗺️', ['תוכנית הדירה', 'גרירת מכשירים לחדרים', 'מפת חום של ה-Wi-Fi']);
-SCREENS.internet = soon('אינטרנט', '🌐', ['זמינות ב-24 השעות האחרונות', 'יומן נפילות', 'בדיקת מהירות אמיתית ואחוז ממה שהספק מבטיח']);
 SCREENS.security = soon('אבטחה', '🛡️', ['ציון בטיחות', 'דוח מלא של פורטים פתוחים, סיסמאות ועדכונים']);
 SCREENS.settings = soon('הגדרות', '⚙️', ['גישה מהטלפון עם PIN', 'התראות (ntfy, טלגרם)', 'תדירות סריקה ובדיקת מהירות']);
+
+// ---------- internet ----------
+const NET_STATUS = {
+  up: { icon: '✅', cls: 'ok', title: 'האינטרנט עובד תקין' },
+  slow: { icon: '🐢', cls: 'warn', title: 'האינטרנט איטי עכשיו' },
+  flaky: { icon: '⚠️', cls: 'warn', title: 'האינטרנט לא יציב' },
+  down: { icon: '⛔', cls: 'bad', title: 'אין אינטרנט' },
+  unknown: { icon: '⏳', cls: '', title: 'בודק את החיבור…' },
+};
+const mbps = (x) => (x == null ? '—' : x >= 100 ? Math.round(x) : Math.round(x * 10) / 10);
+function hDur(ms) {
+  const m = Math.max(1, Math.round(ms / 60000));
+  if (m < 60) return m === 1 ? 'דקה' : `${m} דקות`;
+  const h = Math.floor(m / 60); const r = m % 60;
+  const hs = h === 1 ? 'שעה' : h === 2 ? 'שעתיים' : `${h} שעות`;
+  return r ? `${hs} ו-${r} דק׳` : hs;
+}
+function pctOfPlan(v, plan) { return plan && v != null ? Math.round((v / plan) * 100) : null; }
+const pctCls = (p) => (p == null ? '' : p >= 80 ? 'ok' : p >= 50 ? 'warn' : 'bad');
+
+function netHero(n) {
+  const st = NET_STATUS[n.status] || NET_STATUS.unknown;
+  let text = '';
+  if (n.status === 'down') {
+    text = `מאז ${clock(n.since)} (${hDur(Date.now() - n.since)}). ${n.cause === 'home'
+      ? 'גם הנתב לא עונה, אז הבעיה כנראה בבית: בדוק שהנתב דלוק, ואם כן כבה אותו לחצי דקה והדלק שוב.'
+      : 'הנתב עונה, אז הבעיה כנראה אצל ספק האינטרנט. אם זה נמשך יותר מ-15 דקות, אפשר להתקשר לספק.'}`;
+  } else if (n.status === 'slow') text = `זמן התגובה עכשיו ${n.latencyNow} אלפיות שנייה, בדרך כלל ${n.latency24 || '—'}. גלישה ווידאו יכולים להיתקע.`;
+  else if (n.status === 'flaky') text = 'החיבור נפל לרגע ב-10 הדקות האחרונות. אם זה חוזר, יופיע כאן ביומן הנפילות.';
+  else if (n.status === 'up') text = `זמן תגובה ${n.latencyNow != null ? `${n.latencyNow} אלפיות שנייה` : '—'} · נבדק ${ago(n.lastCheck)}`;
+  else text = 'הבדיקה הראשונה תסתיים בתוך דקה.';
+  return `<div class="card net-hero ${st.cls}" data-key="net-hero"><div class="nh-i">${st.icon}</div><div class="nh-t"><h2>${st.title}</h2><div class="mut">${esc(text)}</div></div>
+    <div class="nh-s"><div><b>${n.uptime24 == null ? '—' : `${n.uptime24}%`}</b><span class="mut small">זמינות ב-24 שעות</span></div><div><b>${n.outages24}</b><span class="mut small">נפילות היום</span></div></div></div>`;
+}
+
+function speedCard(n) {
+  const plan = n.plan && n.plan.down;
+  const last = n.speedtests[0];
+  const sp = n.speed;
+  const PH = { start: 'מתחיל…', ping: 'בודק זמן תגובה…', download: 'מודד הורדה…', upload: 'מודד העלאה…' };
+  let body;
+  if (sp.running) {
+    body = `<div class="sp-live"><div class="sp-big">${sp.mbps != null ? `${mbps(sp.mbps)}<small> מגה</small>` : '…'}</div><div class="mut">${PH[sp.phase] || 'בודק…'}</div>
+      <div class="mut small">הבדיקה לוקחת בערך 20 שניות. בזמן הבדיקה הגלישה בבית תהיה איטית יותר.</div></div>`;
+  } else if (last) {
+    const p = pctOfPlan(last.down, plan);
+    const pu = pctOfPlan(last.up, n.plan && n.plan.up);
+    body = `<div class="sp-row">
+      <div class="sp-m"><span class="mut small">⬇️ הורדה</span><div class="sp-big">${mbps(last.down)}<small> מגה</small></div>${p != null ? `<div class="bar"><i class="${pctCls(p)}" style="width:${Math.min(100, p)}%"></i></div><span class="small ${pctCls(p)}t">${p}% מ-${plan} שהספק מבטיח</span>` : ''}</div>
+      <div class="sp-m"><span class="mut small">⬆️ העלאה</span><div class="sp-big sm">${mbps(last.up)}<small> מגה</small></div>${pu != null ? `<span class="small ${pctCls(pu)}t">${pu}% מ-${n.plan.up}</span>` : ''}</div>
+      <div class="sp-m"><span class="mut small">⏱️ זמן תגובה</span><div class="sp-big sm">${last.ping != null ? Math.round(last.ping) : '—'}<small> אלפיות שנייה</small></div></div></div>
+      <p class="mut small">נבדק ${dayTime(last.t)}${last.auto ? ' (אוטומטית)' : ''} · ${last.method === 'ookla' ? `Speedtest של Ookla${last.server ? `, שרת ${esc(last.server)}` : ''}` : `Cloudflare${last.server ? `, ${esc(last.server.replace('Cloudflare ', ''))}` : ''}`}</p>
+      ${speedAdvice(n, last, p)}`;
+  } else body = '<p class="mut">עוד לא נבדקה מהירות. לחץ "בדוק מהירות עכשיו". הבדיקה לוקחת בערך 20 שניות.</p>';
+  return `<div class="card" data-key="speed"><div class="ch"><h2>מהירות</h2><button class="btn pri" data-act="speedtest" ${sp.running ? 'disabled' : ''}>${sp.running ? '⏳ בודק…' : '⚡ בדוק מהירות עכשיו'}</button></div>
+    ${sp.error ? `<p class="lv-bad">${esc(sp.error)}</p>` : ''}${body}</div>`;
+}
+
+function speedAdvice(n, last, p) {
+  const tips = [];
+  if (n.connection === 'wifi') tips.push('המחשב הזה מחובר ב-Wi-Fi, ולכן הבדיקה מודדת גם את ה-Wi-Fi. כדי לבדוק את החבילה עצמה, חבר את המחשב לנתב בכבל.');
+  if (p != null && p < 50) tips.push('המהירות נמוכה מחצי ממה שמשלמים עליו. כדאי לבדוק שוב בכבל, בשעה שקטה. אם זה חוזר כמה פעמים, אפשר לפנות לספק עם התוצאות מהיסטוריית הבדיקות למטה.');
+  if (last.method !== 'ookla') tips.push('לבדיקה מדויקת יותר, כמו באתר speedtest.net: פתח PowerShell, כתוב <code>winget install Ookla.Speedtest.CLI</code> ולחץ Enter. מרכז הבית ימצא אותו לבד בבדיקה הבאה. (כשמרכז הבית מריץ את הבדיקה של Ookla, הוא מאשר את תנאי השימוש שלה בשמך.)');
+  return tips.length ? `<div class="hint"><ul class="tips">${tips.map((t) => `<li>${t}</li>`).join('')}</ul></div>` : '';
+}
+
+function planCard(n) {
+  if (n.plan && !ui.plan) return '';
+  const d = ui.plan || { down: '', up: '' };
+  return `<div class="card banner" data-key="plan"><div class="bi">📶</div><div class="bt"><b>כמה מהירות הספק מבטיח לך?</b><div class="mut small">כך נדע אם המהירות שנמדדת היא מה שאתה משלם עליו. המספר מופיע בחשבונית או באתר של הספק, למשל 1000 מגה.</div></div>
+    <form class="plan-form" data-form="plan"><label>הורדה (מגה)<input class="inp" inputmode="numeric" data-plan="down" value="${attr(d.down)}" placeholder="1000"></label>
+    <label>העלאה (לא חובה)<input class="inp" inputmode="numeric" data-plan="up" value="${attr(d.up)}" placeholder="100"></label>
+    <button class="btn pri" type="submit">שמור</button>${n.plan ? '<button class="btn ghost" type="button" data-act="plan-cancel">ביטול</button>' : ''}</form></div>`;
+}
+
+function netTimeline(n) {
+  const LBL = { u: 'תקין', s: 'איטי', p: 'נפילה קצרה', d: 'אין אינטרנט', n: 'אין מידע' };
+  const slots = n.timeline.map((c, i) => ({ c, i })).reverse(); // newest first: in RTL "now" is on the right
+  return `<div class="timeline net" aria-label="האינטרנט ב-24 השעות האחרונות">${slots.map(({ c, i }) => `<i class="${c}" title="${clock(Date.now() - (95 - i) * 900000)} · ${LBL[c]}"></i>`).join('')}</div>
+    <div class="tl-axis"><span>עכשיו</span><span>לפני 6 שעות</span><span>לפני 12 שעות</span><span>לפני 18 שעות</span><span>לפני 24 שעות</span></div>
+    <div class="legend"><span><i class="u"></i>תקין</span><span><i class="s"></i>איטי</span><span><i class="p"></i>נפילה קצרה</span><span><i class="d"></i>אין אינטרנט</span><span><i class="n"></i>המחשב כבוי / אין מידע</span></div>`;
+}
+
+function outagesList(n) {
+  if (!n.outages.length) return '<p class="mut">לא היו נפילות מאז שמרכז הבית התחיל לעקוב. 🎉</p>';
+  return `<ul class="events">${n.outages.slice(0, 20).map((o) => `<li data-key="o${o.start}"><span class="et">${dayTime(o.start)}</span><span>${o.end ? (o.unknownEnd ? 'נפילה, משך לא ידוע (המחשב כבה בזמן הנפילה)' : `נפל ל-${hDur(o.end - o.start)}`) : `<b class="lv-bad">נפל, עדיין אין אינטרנט</b>`}
+    <span class="chip">${o.cause === 'home' ? '🏠 בעיה בבית (הנתב לא ענה)' : '🏢 אצל הספק'}</span></span></li>`).join('')}</ul>`;
+}
+
+function speedHistory(n) {
+  const list = n.speedtests;
+  if (list.length < 2) return '';
+  const plan = n.plan && n.plan.down;
+  const max = Math.max(plan || 0, ...list.map((x) => x.down || 0)) || 1;
+  return `<div class="card" data-key="sp-hist"><h2>היסטוריית בדיקות מהירות</h2><div class="sp-hist">${list.slice(0, 14).map((x) => {
+    const p = pctOfPlan(x.down, plan);
+    return `<div class="sh" data-key="sh${x.t}"><span class="et">${dayTime(x.t)}</span><span class="shb"><i class="${pctCls(p)}" style="width:${Math.round(((x.down || 0) / max) * 100)}%"></i></span><span class="shv"><b>${mbps(x.down)}</b> / ${mbps(x.up)} מגה${p != null ? ` · ${p}%` : ''}</span></div>`;
+  }).join('')}</div><p class="mut small">הפס מראה את מהירות ההורדה, המספר השני הוא ההעלאה.</p></div>`;
+}
+
+function cgnatCard(n) {
+  const c = n.cgnat;
+  if (c.state === 'cgnat') {
+    return `<div class="card" data-key="cgnat"><h2>כתובת אינטרנט משותפת (CGNAT)${c.certain ? '' : ' – כנראה'}</h2>
+      <p>ספק האינטרנט נותן לנתב שלך כתובת ${c.wanIp ? `${pii(c.wanIp)} ` : ''}שמשותפת לעוד לקוחות, ולא כתובת משלך.</p>
+      <p class="mut">לגלישה, נטפליקס ושיחות וידאו זה לא משנה כלום. זה משנה רק אם רוצים לגשת מבחוץ למשהו בבית (מצלמה בלי אפליקציה של יצרן, שרת משחק, גישה מרחוק למחשב): זה לא יעבוד דרך "פתיחת פורטים" בנתב.</p>
+      <p class="mut small">אם צריך גישה כזו: אפשר לבקש מהספק "כתובת IP ציבורית" (לפעמים בתשלום קטן).</p></div>`;
+  }
+  if (c.state === 'public') return `<div class="card" data-key="cgnat"><h2>כתובת אינטרנט</h2><p class="mut">לנתב יש כתובת ציבורית משלו (${pii(c.wanIp)}). אין כאן מה לעשות.</p></div>`;
+  return '';
+}
+
+function speedSettings(n) {
+  const opts = [[0, 'כבוי'], [3, 'כל 3 שעות'], [6, 'כל 6 שעות'], [12, 'כל 12 שעות'], [24, 'פעם ביום']];
+  return `<div class="card" data-key="net-set"><h2>הגדרות</h2>
+    <div class="set-row"><span>בדיקת מהירות אוטומטית</span><div class="seg wrap" role="group" aria-label="בדיקת מהירות אוטומטית">${opts.map(([h, l]) => `<button class="${n.speedIntervalHours === h ? 'on' : ''}" data-act="speed-every" data-val="${h}">${l}</button>`).join('')}</div></div>
+    <div class="set-row"><span>החבילה שלך</span><span>${n.plan ? `<b>${n.plan.down} מגה</b>${n.plan.up ? ` הורדה, ${n.plan.up} העלאה` : ''}` : 'לא הוגדרה'} <button class="btn sm ghost" data-act="plan-edit">שנה</button></span></div>
+    <details><summary class="mut" style="cursor:pointer">מה בדיוק נבדק?</summary><div class="mut small" style="margin-top:8px">
+      <p>מרכז הבית בודק את <b>החיבור לאינטרנט</b>, לא אתרים מסוימים: פעם בדקה הוא שולח "פינג" (בקשה ריקה, בלי שום מידע) ל-${n.targets.map((t) => esc(t.name)).join(', ')} ולנתב. אם אף אחד מהם לא עונה פעמיים ברצף, זו נפילה. אם גם הנתב לא עונה, הבעיה בבית.</p>
+      <p>בדיקת המהירות מורידה ומעלה קבצים ריקים מ-Cloudflare (או מ-Ookla, אם הותקן). שום מידע על הרשת או על המכשירים שלך לא נשלח.</p></div></details></div>`;
+}
+
+SCREENS.internet = () => {
+  const n = S.data.internet;
+  return `<div class="head"><div><h1>🌐 אינטרנט</h1><div class="mut">החיבור של הבית לאינטרנט, 24 שעות ביממה</div></div></div>
+  <div class="stack">${planCard(n)}${netHero(n)}
+  <div class="grid g2">${speedCard(n)}<div class="card" data-key="tl"><h2>24 השעות האחרונות</h2>${netTimeline(n)}</div></div>
+  <div class="grid g2"><div class="card" data-key="outages"><h2>יומן נפילות</h2>${outagesList(n)}</div>${speedHistory(n) || cgnatCard(n) || ''}</div>
+  ${speedHistory(n) ? cgnatCard(n) : ''}${speedSettings(n)}</div>`;
+};
+
+function netStat() {
+  const n = S.data.internet;
+  const st = NET_STATUS[n.status] || NET_STATUS.unknown;
+  const last = n.speedtests[0];
+  const p = last && n.plan ? pctOfPlan(last.down, n.plan.down) : null;
+  return `<button class="card stat net-stat ${st.cls}" data-go="internet" data-key="net-stat"><span class="mut">אינטרנט</span><b style="font-size:20px">${st.icon} ${n.status === 'down' ? 'אין אינטרנט' : n.status === 'up' ? 'תקין' : n.status === 'slow' ? 'איטי' : n.status === 'flaky' ? 'לא יציב' : 'בודק…'}</b>
+    <span class="dim small">${last ? `${mbps(last.down)} מגה${p != null ? ` · ${p}% מהחבילה` : ''}` : n.uptime24 != null ? `זמינות ${n.uptime24}%` : 'עוד לא נמדד'}</span></button>`;
+}
 
 // ---------- device drawer ----------
 function timeline(av) {
@@ -305,6 +445,16 @@ document.addEventListener('click', async (e) => {
     try { const r = await api('/api/scan', {}); toast(r.started ? 'הסריקה התחילה. התוצאות יתעדכנו כאן לבד.' : 'כבר יש סריקה שרצה עכשיו.'); } catch (err) { toast(err.message); }
     return refresh();
   }
+  if (act === 'speedtest') {
+    try { const r = await api('/api/speedtest', {}); toast(r.started ? 'בדיקת המהירות התחילה. זה לוקח בערך 20 שניות.' : 'כבר יש בדיקה שרצה עכשיו.'); } catch (err) { toast(err.message); }
+    return refresh();
+  }
+  if (act === 'speed-every') {
+    try { await api('/api/settings', { speedIntervalHours: Number(el.dataset.val) }); toast('נשמר'); } catch (err) { toast(err.message); }
+    return refresh();
+  }
+  if (act === 'plan-edit') { const p = S.data.internet.plan || {}; ui.plan = { down: p.down || '', up: p.up || '' }; render(); window.scrollTo(0, 0); return; }
+  if (act === 'plan-cancel') { ui.plan = null; return render(); }
   if (act === 'reset-id') {
     try { await api(`/api/devices/${encodeURIComponent(ui.drawer)}`, { name: '', type: devById(ui.drawer).autoType, room: '' }); toast('חזרנו לזיהוי האוטומטי'); await refresh(); openDevice(ui.drawer); } catch (err) { toast(err.message); }
     return;
@@ -326,10 +476,20 @@ document.addEventListener('input', (e) => {
   const el = e.target;
   if (el.dataset.model) { ui[el.dataset.model] = el.value; render(); }
   if (el.dataset.draft && ui.draft) ui.draft[el.dataset.draft] = el.value;
+  if (el.dataset.plan) { ui.plan = ui.plan || { down: '', up: '' }; ui.plan[el.dataset.plan] = el.value; }
 });
 document.addEventListener('change', (e) => { const el = e.target; if (el.dataset.draft && ui.draft) ui.draft[el.dataset.draft] = el.value; });
 
 document.addEventListener('submit', async (e) => {
+  if (e.target.closest('[data-form="plan"]')) {
+    e.preventDefault();
+    const p = ui.plan || {};
+    const down = Number(String(p.down || '').replace(/[^\d.]/g, ''));
+    const up = Number(String(p.up || '').replace(/[^\d.]/g, ''));
+    if (!down) return toast('כתוב את מהירות ההורדה במגה, למשל 1000');
+    try { await api('/api/settings', { plan: { down, up: up || null } }); ui.plan = null; toast(`נשמר: חבילה של ${down} מגה`); await refresh(); } catch (err) { toast(err.message); }
+    return;
+  }
   const f = e.target.closest('[data-form="identify"]');
   if (!f) return;
   e.preventDefault();
