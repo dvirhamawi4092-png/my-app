@@ -131,10 +131,43 @@ function serveStatic(req, res, urlPath) {
   });
 }
 
-function state(req, url) {
+// ---------- who is this visitor? ----------
+const { readArp } = require('./lib/discovery/sweep');
+const { OuiDb, shortVendor } = require('./lib/oui');
+const { isRandomMac } = require('./lib/util');
+let arpCache = { at: 0, table: new Map() };
+async function macOf(ip) {
+  if (Date.now() - arpCache.at > 15000 || !arpCache.table.has(ip)) arpCache = { at: Date.now(), table: await readArp().catch(() => new Map()) };
+  return arpCache.table.get(ip) || null;
+}
+
+/** What the browser says about itself: enough to tell a phone from a computer. */
+function uaHint(ua = '') {
+  if (/iPhone/i.test(ua)) return { type: 'phone', label: 'iPhone' };
+  if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && /Mobile\//.test(ua))) return { type: 'phone', label: 'iPad' };
+  if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? { type: 'phone', label: 'טלפון Android' } : { type: 'phone', label: 'טאבלט Android' };
+  if (/Windows NT|Macintosh|CrOS|Linux x86/i.test(ua)) return { type: 'computer', label: 'מחשב' };
+  return {};
+}
+
+const ouiDb = new OuiDb(DATA);
+async function whoIs(req, url) {
   // Demo only: ?as=<ip> pretends the page was opened from that device (to try "this is my phone").
-  const asIp = DEMO && url && url.searchParams.get('as');
-  const me = registry.byIp(asIp || clientIp(req));
+  const ip = (DEMO && url && url.searchParams.get('as')) || clientIp(req);
+  if (isLocal(ip) || myAddresses().includes(ip)) return null; // this computer
+  const mac = DEMO ? null : await macOf(ip);
+  const known = mac ? registry.get(`mac:${mac}`) : registry.byIp(ip);
+  if (known && known.ip === ip) return known;
+  if (!mac && known) return known;
+  let vendor = null;
+  if (mac && !isRandomMac(mac)) { try { vendor = (await ouiDb.lookupAll([mac])).get(mac) || null; } catch (e) { /* offline */ } }
+  const v = registry.sighting({ ip, mac, randomMac: isRandomMac(mac), vendor, vendorShort: shortVendor(vendor), hint: uaHint(req.headers['user-agent']) });
+  log.info('visitor recorded', ip, mac || '(no mac)', v.type);
+  return v;
+}
+
+async function state(req, url) {
+  const me = await whoIs(req, url).catch((e) => { log.warn('whoIs failed', e.message); return null; });
   const devices = registry.list();
   return {
     version: VERSION,
@@ -150,6 +183,7 @@ function state(req, url) {
     portInfo: PORT_INFO,
     events: events.recent(60).map((e) => ({ ...e, deviceName: e.deviceId && registry.get(e.deviceId) ? registry.get(e.deviceId).name : null })),
     me: me && !me.isSelf ? { id: me.id, name: me.name, named: me.named, type: me.type } : null,
+    clientIp: clientIp(req),
     viaLocalhost: isLocal(clientIp(req)),
   };
 }
@@ -162,10 +196,9 @@ function phoneUrls() {
 // ---------- routes ----------
 async function api(req, res, url) {
   const m = url.pathname.match(/^\/api\/devices\/([^/]+)(\/forget)?$/);
-  if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, state(req, url));
+  if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, await state(req, url));
   if (req.method === 'GET' && url.pathname === '/api/whoami') {
-    const me = registry.byIp(clientIp(req));
-    return send(res, 200, { ip: clientIp(req), device: me });
+    return send(res, 200, { ip: clientIp(req), device: await whoIs(req, url) });
   }
   if (req.method === 'POST' && url.pathname === '/api/scan') {
     await readJson(req);

@@ -143,6 +143,38 @@ class Registry {
     return true;
   }
 
+  /**
+   * A device is talking to us right now (it opened the hub). Record that it is here, even if the last scan
+   * missed it (phones asleep during the scan). mac comes from the ARP table, hint from the browser (User-Agent).
+   */
+  sighting({ ip, mac, randomMac = false, vendor = null, vendorShort = null, hint = {} }) {
+    const now = this.now();
+    const id = mac ? `mac:${mac}` : `ip:${ip}`;
+    let rec = this.devices[id];
+    if (rec && rec.forgotten) { delete this.devices[id]; rec = null; }
+    if (!rec) {
+      const type = hint.type || (randomMac ? 'phone' : 'unknown');
+      const t = TYPES[type];
+      const name = hint.label || (type === 'phone' && randomMac ? 'טלפון (כתובת פרטית)' : vendorShort ? `${t.he} ${vendorShort}` : t.he);
+      rec = { id, mac, firstSeen: now, lastSeen: now, online: true, missed: 0, user: {}, ipHistory: [], availability: [[now, 1]],
+        auto: { ip, mac, randomMac, vendor, vendorShort, type, typeHe: t.he, icon: t.icon, name, nameSource: 'הדפדפן של המכשיר', confidence: hint.type ? 'medium' : 'low',
+          reasons: hint.type ? [`נפתח ממנו מרכז הבית, והדפדפן שלו מזדהה כ-${hint.label || t.he}`] : ['נפתח ממנו מרכז הבית'], ports: [], seenVia: ['browser'] } };
+      this.devices[id] = rec;
+    } else {
+      if (rec.auto.ip && rec.auto.ip !== ip) rec.ipHistory = [...(rec.ipHistory || []), { ip: rec.auto.ip, until: now }].slice(-10);
+      rec.auto.ip = ip;
+      rec.online = true; rec.missed = 0; rec.lastSeen = now;
+      if (rec.auto.type === 'unknown' && hint.type) {
+        const t = TYPES[hint.type];
+        Object.assign(rec.auto, { type: hint.type, typeHe: t.he, icon: t.icon, confidence: 'medium', reasons: [`הדפדפן שלו מזדהה כ-${hint.label || t.he}`, ...(rec.auto.reasons || [])] });
+      }
+    }
+    // Another (older) record that still claims this IP no longer has it.
+    for (const other of Object.values(this.devices)) if (other !== rec && other.auto.ip === ip && rec.mac) other.auto.ip = null;
+    this.store.save();
+    return this.view(rec);
+  }
+
   byIp(ip) {
     const r = Object.values(this.devices).find((x) => !x.forgotten && x.auto.ip === ip);
     return r ? this.view(r) : null;

@@ -82,3 +82,28 @@ test('a scan that learned less keeps the earlier name and type', () => {
   assert.strictEqual(v.type, 'phone');
   assert.ok(v.mdns);
 });
+
+test('a phone the scan missed is recorded when it opens the hub, and matched by MAC later', () => {
+  let t = 0;
+  const r = new Registry(tmp(), { now: () => t, startedAt: 0 });
+  r.applyScan({ devices: [d('aa:00:00:00:00:01', '10.0.0.7')] });
+  t += MIN;
+  const v = r.sighting({ ip: '10.0.0.30', mac: 'da:00:00:00:00:30', randomMac: true, hint: { type: 'phone', label: 'iPhone' } });
+  assert.strictEqual(v.type, 'phone');
+  assert.strictEqual(v.name, 'iPhone');
+  assert.strictEqual(v.named, false);
+  r.update(v.id, { name: 'הטלפון של דביר' });
+  t += 5 * MIN;
+  r.applyScan({ devices: [d('aa:00:00:00:00:01', '10.0.0.7'), d('da:00:00:00:00:30', '10.0.0.30')] });
+  assert.strictEqual(r.list().length, 2, 'no duplicate');
+  assert.strictEqual(r.get('mac:da:00:00:00:00:30').name, 'הטלפון של דביר');
+});
+
+test('a known device that opens the hub from a new IP keeps its identity', () => {
+  let t = 0;
+  const r = new Registry(tmp(), { now: () => t, startedAt: 0 });
+  r.applyScan({ devices: [d('aa:00:00:00:00:01', '10.0.0.7'), d('bb:00:00:00:00:02', '10.0.0.8')] });
+  const v = r.sighting({ ip: '10.0.0.8', mac: 'aa:00:00:00:00:01' }); // IP reassigned to the phone
+  assert.strictEqual(v.id, 'mac:aa:00:00:00:00:01');
+  assert.strictEqual(r.byIp('10.0.0.8').id, 'mac:aa:00:00:00:00:01');
+});
