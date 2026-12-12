@@ -87,7 +87,7 @@ class InternetMonitor {
     o.end = end;
     if (unknownEnd) o.unknownEnd = true;
     this.currentOutage = null;
-    this.onEvent({ kind: 'internet-up', durationMs: o.end - o.start, cause: o.cause, unknownEnd: !!unknownEnd });
+    this.onEvent({ kind: 'internet-up', start: o.start, durationMs: o.end - o.start, cause: o.cause, unknownEnd: !!unknownEnd });
   }
 
   start(intervalMs = MINUTE) {

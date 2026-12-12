@@ -30,6 +30,11 @@ const settings = new JsonStore(path.join(DATA, 'settings.json'), {
 const registry = new Registry(DATA);
 const events = new EventLog(DATA);
 
+// ---------- Telegram notifications ----------
+const { Notifier, DEFAULT_PREFS } = require('./lib/notify');
+const telegram = DEMO ? require('./lib/internet-demo').fakeTelegram : require('./lib/telegram').client();
+const notifier = new Notifier({ settings, telegram, log });
+
 // ---------- scanning ----------
 const scanState = { running: false, progress: null, lastAt: null, lastDurationMs: null, lastError: null, networks: [], doubleNat: null };
 let scanTimer = null;
@@ -46,7 +51,11 @@ async function runScan(reason = 'schedule') {
     const evs = registry.applyScan(result);
     for (const ev of evs) {
       const text = describe(ev, ev.deviceId && registry.get(ev.deviceId));
-      if (text && !ev.silent) events.add({ kind: ev.kind, deviceId: ev.deviceId, ...text });
+      if (text && !ev.silent) {
+        events.add({ kind: ev.kind, deviceId: ev.deviceId, ...text });
+        const dev = ev.deviceId && registry.get(ev.deviceId);
+        if (dev) notifier.onEvent({ kind: ev.kind, name: ev.kind === 'joined' || dev.named ? dev.name : null, vendor: dev.vendorShort });
+      }
     }
     scanState.lastAt = Date.now();
     scanState.lastDurationMs = result.durationMs;
@@ -95,6 +104,7 @@ const internet = new InternetMonitor(DATA, {
     if (ev.kind === 'internet-up') {
       events.add({ kind: ev.kind, level: 'good', text: ev.unknownEnd ? 'האינטרנט חזר (מרכז הבית לא פעל חלק מהזמן, אז משך הנפילה לא ידוע)' : `האינטרנט חזר אחרי ${duration(ev.durationMs)}` });
       log.info('internet up after', Math.round(ev.durationMs / 1000), 's');
+      notifier.onEvent({ ...ev, durationText: duration(ev.durationMs) });
     }
   },
 });
@@ -114,6 +124,7 @@ async function runSpeedtest(reason) {
     const pct = plan ? ` (${Math.round((r.down / plan) * 100)}% מהחבילה)` : '';
     events.add({ kind: 'speedtest', level: 'info', text: `בדיקת מהירות${reason === 'auto' ? ' אוטומטית' : ''}: ${Math.round(r.down)} מגה הורדה${pct}, ${Math.round(r.up)} מגה העלאה` });
     log.info(`speed test done: ${r.method} down ${r.down} up ${r.up} ping ${r.ping}`);
+    if (reason === 'auto' && plan && r.down / plan < 0.5) notifier.onEvent({ kind: 'speed-low', down: Math.round(r.down), plan, pct: Math.round((r.down / plan) * 100) });
   } catch (e) {
     speed.error = e.code === 'ENOTFOUND' || e.code === 'EAI_AGAIN' ? 'אין חיבור לאינטרנט, לכן הבדיקה לא רצה.' : `הבדיקה נכשלה: ${e.message}`;
     log.error('speed test failed', e);
@@ -263,6 +274,7 @@ async function state(req, url) {
     scan: { running: scanState.running, progress: scanState.progress, lastAt: scanState.lastAt, lastDurationMs: scanState.lastDurationMs, lastError: scanState.lastError, intervalMin: settings.data.scanIntervalMin },
     networks: scanState.networks.map((n) => ({ range: n.range, gateway: n.gateway, ip: n.ip })),
     internet: internetState(),
+    telegram: telegramState(),
     doubleNat: scanState.doubleNat,
     devices,
     rooms: registry.rooms(),
@@ -273,6 +285,66 @@ async function state(req, url) {
     clientIp: clientIp(req),
     viaLocalhost: isLocal(clientIp(req)),
   };
+}
+
+function telegramState() {
+  const c = settings.data.telegram;
+  // Never the token: only whether one is set.
+  return {
+    stage: !c || !c.token ? 'none' : !c.chatId ? 'chat' : 'ready',
+    botName: c ? c.botName : null,
+    botUsername: c ? c.botUsername : null,
+    chatName: c ? c.chatName : null,
+    prefs: notifier.prefs,
+    lastError: notifier.lastError,
+    waiting: notifier.pending.length,
+  };
+}
+
+async function telegramApi(body) {
+  const c = settings.data.telegram;
+  switch (body.action) {
+    case 'token': {
+      const token = String(body.token || '').trim();
+      const me = await telegram.getMe(token);
+      settings.data.telegram = { token, botName: me.name, botUsername: me.username, chatId: null, chatName: null, prefs: (c && c.prefs) || {} };
+      settings.saveNow();
+      log.info('telegram: bot connected', me.username);
+      return { ok: true, botUsername: me.username };
+    }
+    case 'find': {
+      if (!c || !c.token) return { ok: false, error: 'קודם צריך להדביק את הטוקן של הבוט' };
+      const chat = await telegram.findChat(c.token);
+      if (!chat) return { ok: true, found: false };
+      c.chatId = chat.chatId;
+      c.chatName = chat.name;
+      settings.saveNow();
+      await telegram.send(c.token, c.chatId, '✅ מרכז הבית מחובר!\nמעכשיו תקבל כאן הודעה כשמכשיר חדש מצטרף לרשת הביתית, כשהאינטרנט נופל וחוזר, וכשהמהירות נמוכה מדי.');
+      log.info('telegram: chat connected');
+      return { ok: true, found: true, chatName: chat.name };
+    }
+    case 'test':
+      if (!c || !c.chatId) return { ok: false, error: 'טלגרם עוד לא מחובר' };
+      await telegram.send(c.token, c.chatId, `🔔 הודעת בדיקה ממרכז הבית (${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}). הכל עובד.`);
+      return { ok: true };
+    case 'prefs': {
+      if (!c) return { ok: false, error: 'טלגרם עוד לא מחובר' };
+      const prefs = { ...notifier.prefs };
+      for (const k of Object.keys(DEFAULT_PREFS)) if (typeof (body.prefs || {})[k] === 'boolean') prefs[k] = body.prefs[k];
+      c.prefs = prefs;
+      settings.save();
+      return { ok: true };
+    }
+    case 'disconnect':
+      if (body.confirm !== true) return { ok: false, error: 'נדרש אישור' };
+      delete settings.data.telegram;
+      notifier.pending = [];
+      settings.saveNow();
+      log.info('telegram: disconnected');
+      return { ok: true };
+    default:
+      return { ok: false, error: 'פעולה לא מוכרת' };
+  }
 }
 
 function phoneUrls() {
@@ -308,6 +380,15 @@ async function api(req, res, url) {
     const started = !speed.running;
     if (started) runSpeedtest('manual');
     return send(res, 202, { started });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/telegram') {
+    const body = await readJson(req);
+    try {
+      const r = await telegramApi(body);
+      return send(res, 200, r); // a wrong token is an answer, not an HTTP error
+    } catch (e) {
+      return send(res, 200, { ok: false, error: e.message });
+    }
   }
   if (req.method === 'POST' && url.pathname === '/api/settings') {
     const body = await readJson(req);

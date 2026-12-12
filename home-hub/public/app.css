@@ -253,3 +253,18 @@ body.photo .cam-img { filter: blur(18px); }
   .sh { grid-template-columns: 64px 1fr auto; }
   .set-row .seg { width: 100%; } .set-row .seg button { flex: 1; padding: 6px 6px; }
 }
+
+/* ---------- settings ---------- */
+.steps { margin: 12px 0; padding-inline-start: 22px; display: grid; gap: 8px; }
+.steps code { user-select: all; }
+.tg-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.tg-form .inp { flex: 1; min-width: 0; direction: ltr; text-align: left; }
+.row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.hint.warn { background: rgba(255,169,77,.1); border-color: rgba(255,169,77,.35); color: #ffd19a; margin: 10px 0; }
+h3.sub { font-size: 14px; color: var(--b); margin: 16px 0 8px; font-weight: 600; }
+.prefs { display: grid; gap: 4px; }
+.pref { display: flex; gap: 12px; align-items: flex-start; padding: 8px 4px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.pref:last-child { border-bottom: 0; }
+.pref input { width: 20px; height: 20px; margin-top: 2px; accent-color: #22d3ee; flex: none; }
+.pref span { display: grid; }
+.soon-list ul { margin: 0 0 8px; padding-inline-start: 20px; }

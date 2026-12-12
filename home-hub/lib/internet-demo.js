@@ -39,4 +39,13 @@ async function speedtest(onProgress) {
   return { t, durationMs: Date.now() - t, method: 'cloudflare', down: 912.4, up: 96.1, ping: 7, jitter: 1.2, server: 'Cloudflare Tel Aviv', isp: null, publicIp: '203.0.113.7', ooklaAvailable: false, ooklaError: null };
 }
 
-module.exports = { probe, seed, speedtest };
+// A pretend Telegram, so the setup steps can be tried in demo mode without sending anything.
+const { TOKEN_RE, TelegramError } = require('./telegram');
+const fakeTelegram = {
+  sent: [],
+  async getMe(token) { if (!TOKEN_RE.test(token || '')) throw new TelegramError('זה לא נראה כמו טוקן של בוט. הוא נראה בערך כך: 1234567890:AAH…', 'bad-token'); return { name: 'מרכז הבית', username: 'my_home_hub_bot' }; },
+  async findChat() { return { chatId: 1, name: 'דנה' }; },
+  async send(token, chatId, text) { fakeTelegram.sent.push(text); },
+};
+
+module.exports = { probe, seed, speedtest, fakeTelegram };

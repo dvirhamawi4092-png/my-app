@@ -21,6 +21,7 @@ const ui = {
   drawer: null, draft: null, modal: null, toast: null, more: false,
   photo: localStorage.getItem('hub.photo') === '1',
   plan: null, // the plan form while it is being filled: { down, up }
+  tgToken: '', busy: false,
 };
 
 // ---------- helpers ----------
@@ -50,7 +51,7 @@ const devById = (id) => S.data && S.data.devices.find((d) => d.id === id);
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || `שגיאה ${r.status}`);
+  if (!r.ok || j.ok === false) throw new Error(j.error || `שגיאה ${r.status}`);
   return j;
 }
 function toast(text) { ui.toast = text; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { ui.toast = null; render(); }, 3200); }
@@ -194,7 +195,6 @@ SCREENS.todo = soon('לטיפול', '🧰', ['כל הבעיות שנמצאו, ל
 SCREENS.cameras = soon('מצלמות', '📷', ['הוספת מצלמה לפי יצרן או כתובת RTSP', 'בדיקת חיבור עם הודעות שגיאה ברורות', 'שידור חי']);
 SCREENS.map = soon('מפה', '🗺️', ['תוכנית הדירה', 'גרירת מכשירים לחדרים', 'מפת חום של ה-Wi-Fi']);
 SCREENS.security = soon('אבטחה', '🛡️', ['ציון בטיחות', 'דוח מלא של פורטים פתוחים, סיסמאות ועדכונים']);
-SCREENS.settings = soon('הגדרות', '⚙️', ['גישה מהטלפון עם PIN', 'התראות (ntfy, טלגרם)', 'תדירות סריקה ובדיקת מהירות']);
 
 // ---------- internet ----------
 const NET_STATUS = {
@@ -335,6 +335,65 @@ function netStat() {
     <span class="dim small">${last ? `${mbps(last.down)} מגה${p != null ? ` · ${p}% מהחבילה` : ''}` : n.uptime24 != null ? `זמינות ${n.uptime24}%` : 'עוד לא נמדד'}</span></button>`;
 }
 
+// ---------- settings ----------
+const PREFS = [
+  ['newDevice', 'מכשיר חדש הצטרף לרשת', 'הכי חשוב: כך תדע אם מישהו זר התחבר'],
+  ['internet', 'האינטרנט נפל וחזר', 'ההודעה נשלחת כשהאינטרנט חוזר, עם משך הנפילה'],
+  ['speedLow', 'המהירות נמוכה מחצי מהחבילה', 'רק בבדיקה האוטומטית'],
+  ['presence', 'מישהו הגיע הביתה או יצא', 'רק לטלפונים שנתת להם שם'],
+  ['names', 'לכלול שמות מכשירים בהודעה', 'בלי זה ההודעה כללית, למשל "מכשיר חדש הצטרף"'],
+];
+
+function telegramCard() {
+  const t = S.data.telegram;
+  const head = `<div class="ch"><h2>✈️ התראות לטלגרם</h2>${t.stage === 'ready' ? '<span class="chip on">● מחובר</span>' : ''}</div>`;
+  if (t.stage === 'none') {
+    return `<div class="card" data-key="tg">${head}
+    <p class="mut">מרכז הבית ישלח לך הודעה בטלגרם כשמכשיר חדש מצטרף לרשת, כשהאינטרנט נופל, ועוד. לשם כך יוצרים "בוט" – חשבון טלגרם קטן שרק שולח לך הודעות. זה לוקח 2 דקות.</p>
+    <div class="hint">💡 הכי נוח לעשות את זה <b>מהטלפון</b>: פתח בו את מרכז הבית (כשאתה בבית), ואז תוכל להעתיק ולהדביק בין טלגרם לכאן.</div>
+    <ol class="steps">
+      <li>בטלגרם, פתח את <a href="https://t.me/BotFather" target="_blank" rel="noopener"><b>@BotFather</b></a> (עם וי כחול) ולחץ <b>Start</b> (התחל).</li>
+      <li>שלח לו: <code>/newbot</code></li>
+      <li>הוא ישאל איך לקרוא לבוט. כתוב למשל: <b>מרכז הבית</b></li>
+      <li>הוא ישאל שם משתמש באנגלית שנגמר ב-bot. כתוב משהו ייחודי, למשל <code>myhome_hub_2026_bot</code> (אם תפוס, נסה שם אחר).</li>
+      <li>הוא ישלח הודעה עם <b>טוקן</b>: שורה ארוכה שנראית כך <code>1234567890:AAH…</code>. לחץ עליה כדי להעתיק, והדבק כאן:</li>
+    </ol>
+    <form class="tg-form" data-form="tg-token"><input class="inp" type="password" data-tg="token" value="${attr(ui.tgToken)}" placeholder="הדבק כאן את הטוקן" autocomplete="off" spellcheck="false" aria-label="טוקן הבוט">
+      <button class="btn pri" type="submit" ${ui.busy ? 'disabled' : ''}>${ui.busy ? '⏳ בודק…' : 'חבר'}</button></form>
+    <p class="mut small">🔒 הטוקן הוא כמו סיסמה של הבוט. הוא נשמר רק במחשב שלך ולא מוצג שוב. ההודעות עוברות דרך טלגרם, ולכן טלגרם יכול לראות את הטקסט שלהן.</p></div>`;
+  }
+  if (t.stage === 'chat') {
+    const link = `https://t.me/${encodeURIComponent(t.botUsername)}`;
+    return `<div class="card" data-key="tg">${head}
+    <p>✅ הבוט <b class="ltr">@${esc(t.botUsername)}</b> מוכן. נשאר צעד אחד, כדי שהבוט יידע לאן לשלוח:</p>
+    <ol class="steps">
+      <li><a class="btn sm" href="${attr(link)}" target="_blank" rel="noopener">פתח את הבוט בטלגרם</a></li>
+      <li>לחץ למטה <b>Start</b> (התחל).</li>
+      <li>חזור לכאן ולחץ:</li></ol>
+    <div class="row-btns"><button class="btn pri" data-act="tg-find" ${ui.busy ? 'disabled' : ''}>${ui.busy ? '⏳ מחפש…' : 'לחצתי Start'}</button><button class="btn ghost" data-act="tg-reset">התחל מחדש עם בוט אחר</button></div></div>`;
+  }
+  return `<div class="card" data-key="tg">${head}
+    <p class="mut">ההודעות נשלחות ל<b>${esc(t.chatName || 'טלגרם שלך')}</b> דרך הבוט <b class="ltr">@${esc(t.botUsername)}</b>.</p>
+    ${t.lastError ? `<div class="hint warn">⚠️ השליחה האחרונה נכשלה: ${esc(t.lastError)}${t.waiting ? ` (${t.waiting} הודעות ממתינות וישלחו כשיהיה חיבור)` : ''}</div>` : ''}
+    <h3 class="sub">על מה לשלוח הודעה?</h3>
+    <div class="prefs">${PREFS.map(([k, he, sub]) => `<label class="pref"><input type="checkbox" data-pref="${k}" ${t.prefs[k] ? 'checked' : ''}><span><b>${he}</b><small class="mut">${sub}</small></span></label>`).join('')}</div>
+    <div class="row-btns"><button class="btn" data-act="tg-test" ${ui.busy ? 'disabled' : ''}>🔔 שלח הודעת בדיקה</button><button class="btn danger" data-act="tg-disconnect">נתק את טלגרם</button></div></div>`;
+}
+
+SCREENS.settings = () => `<div class="head"><div><h1>⚙️ הגדרות</h1></div></div>
+  <div class="stack">${telegramCard()}
+  <div class="card soon-list" data-key="soon"><h2>בקרוב כאן</h2><ul class="mut"><li>קוד PIN לפתיחה מהטלפון</li><li>תדירות הסריקה</li></ul>
+    <p class="mut small">את תדירות בדיקת המהירות ואת החבילה שלך מגדירים במסך <a href="#/internet" data-go="internet">אינטרנט</a>.</p></div></div>`;
+
+async function tgCall(body, okMsg) {
+  ui.busy = true; render();
+  try {
+    const r = await api('/api/telegram', body);
+    if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg);
+    return r;
+  } catch (err) { toast(err.message); return null; } finally { ui.busy = false; await refresh(); }
+}
+
 // ---------- device drawer ----------
 function timeline(av) {
   const now = Date.now();
@@ -453,6 +512,16 @@ document.addEventListener('click', async (e) => {
     try { await api('/api/settings', { speedIntervalHours: Number(el.dataset.val) }); toast('נשמר'); } catch (err) { toast(err.message); }
     return refresh();
   }
+  if (act === 'tg-find') {
+    await tgCall({ action: 'find' }, (r) => (r.found ? `מחובר! שלחנו לך הודעה בטלגרם, ${r.chatName}.` : 'עוד לא קיבלנו ממך Start. פתח את הבוט בטלגרם, לחץ Start, ונסה שוב.'));
+    return;
+  }
+  if (act === 'tg-test') { await tgCall({ action: 'test' }, 'נשלחה הודעת בדיקה. בדוק בטלגרם.'); return; }
+  if (act === 'tg-reset' || act === 'tg-disconnect') {
+    ui.modal = { title: act === 'tg-reset' ? 'להתחיל מחדש?' : 'לנתק את טלגרם?', text: 'מרכז הבית ישכח את הבוט ויפסיק לשלוח הודעות. אפשר לחבר שוב בכל רגע. (כדי למחוק את הבוט עצמו: ב-BotFather שלח /deletebot.)', ok: 'כן, נתק', danger: true,
+      run: async () => { await api('/api/telegram', { action: 'disconnect', confirm: true }); toast('טלגרם נותק'); await refresh(); } };
+    return render();
+  }
   if (act === 'plan-edit') { const p = S.data.internet.plan || {}; ui.plan = { down: p.down || '', up: p.up || '' }; render(); window.scrollTo(0, 0); return; }
   if (act === 'plan-cancel') { ui.plan = null; return render(); }
   if (act === 'reset-id') {
@@ -476,11 +545,27 @@ document.addEventListener('input', (e) => {
   const el = e.target;
   if (el.dataset.model) { ui[el.dataset.model] = el.value; render(); }
   if (el.dataset.draft && ui.draft) ui.draft[el.dataset.draft] = el.value;
+  if (el.dataset.tg) ui.tgToken = el.value;
   if (el.dataset.plan) { ui.plan = ui.plan || { down: '', up: '' }; ui.plan[el.dataset.plan] = el.value; }
 });
-document.addEventListener('change', (e) => { const el = e.target; if (el.dataset.draft && ui.draft) ui.draft[el.dataset.draft] = el.value; });
+document.addEventListener('change', async (e) => {
+  const el = e.target;
+  if (el.dataset.draft && ui.draft) ui.draft[el.dataset.draft] = el.value;
+  if (el.dataset.pref) {
+    try { await api('/api/telegram', { action: 'prefs', prefs: { [el.dataset.pref]: el.checked } }); toast('נשמר'); } catch (err) { toast(err.message); }
+    refresh();
+  }
+});
 
 document.addEventListener('submit', async (e) => {
+  if (e.target.closest('[data-form="tg-token"]')) {
+    e.preventDefault();
+    const token = ui.tgToken.trim();
+    if (!token) return toast('הדבק את הטוקן ש-BotFather שלח לך');
+    const r = await tgCall({ action: 'token', token }, (x) => `הבוט @${x.botUsername} חובר. עכשיו הצעד האחרון.`);
+    if (r) ui.tgToken = '';
+    return;
+  }
   if (e.target.closest('[data-form="plan"]')) {
     e.preventDefault();
     const p = ui.plan || {};
