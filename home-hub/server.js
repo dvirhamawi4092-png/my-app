@@ -1,0 +1,222 @@
+#!/usr/bin/env node
+'use strict';
+// מרכז הבית – the local server. http://localhost:8787 (and http://<this-computer>:8787 from phones at home).
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const log = require('./lib/log');
+const { JsonStore } = require('./lib/store');
+const { Registry } = require('./lib/registry');
+const { EventLog, describe } = require('./lib/events');
+const { TYPES, PORT_INFO } = require('./lib/types');
+
+// Always resolve data next to this file, whatever folder the server was started from (history must survive restarts).
+const ROOT = __dirname;
+const DEMO = process.argv.includes('--demo');
+const DATA = path.join(ROOT, DEMO ? 'data-demo' : 'data'); // demo never touches real data
+const PUBLIC = path.join(ROOT, 'public');
+const PORT = Number(process.env.HUB_PORT) || 8787;
+const VERSION = require('./package.json').version;
+fs.mkdirSync(DATA, { recursive: true });
+
+const settings = new JsonStore(path.join(DATA, 'settings.json'), {
+  version: 1,
+  scanIntervalMin: 5,
+  lanAccess: true, // phones and computers on the home network may open the hub
+});
+const registry = new Registry(DATA);
+const events = new EventLog(DATA);
+
+// ---------- scanning ----------
+const scanState = { running: false, progress: null, lastAt: null, lastDurationMs: null, lastError: null, networks: [], doubleNat: null };
+let scanTimer = null;
+
+async function runScan(reason = 'schedule') {
+  if (scanState.running) return false;
+  scanState.running = true;
+  scanState.progress = 'מתחיל סריקה…';
+  log.info('scan start', reason);
+  try {
+    const result = DEMO
+      ? require('./test/fixtures/sample-network').sampleScan()
+      : await require('./lib/scanner').scan({ dataDir: DATA, log: (m) => { scanState.progress = m; } });
+    const evs = registry.applyScan(result);
+    for (const ev of evs) {
+      const text = describe(ev, ev.deviceId && registry.get(ev.deviceId));
+      if (text && !ev.silent) events.add({ kind: ev.kind, deviceId: ev.deviceId, ...text });
+    }
+    scanState.lastAt = Date.now();
+    scanState.lastDurationMs = result.durationMs;
+    scanState.networks = result.networks || [result.network];
+    scanState.doubleNat = result.doubleNat || null;
+    scanState.lastError = null;
+    fs.writeFileSync(path.join(DATA, 'last-scan.json'), JSON.stringify(result));
+    log.info(`scan done: ${result.devices.length} devices in ${Math.round(result.durationMs / 1000)}s`);
+  } catch (e) {
+    scanState.lastError = e.message;
+    log.error('scan failed', e);
+  } finally {
+    scanState.running = false;
+    scanState.progress = null;
+  }
+  return true;
+}
+
+function scheduleScans() {
+  clearTimeout(scanTimer);
+  const every = Math.max(2, Number(settings.data.scanIntervalMin) || 5) * 60 * 1000;
+  scanTimer = setTimeout(async () => { await runScan(); scheduleScans(); }, every);
+}
+
+// ---------- access control ----------
+const PRIVATE = /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|::1$|fe80:|fc|fd)/i;
+function clientIp(req) { return String(req.socket.remoteAddress || '').replace(/^::ffff:/, ''); }
+function isLocal(ip) { return ip === '127.0.0.1' || ip === '::1'; }
+function myAddresses() {
+  return Object.values(os.networkInterfaces()).flat().filter(Boolean).map((a) => a.address);
+}
+/** Only answer for our own names/addresses (stops "DNS rebinding" tricks by web pages). */
+function hostAllowed(req) {
+  const host = String(req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
+  return host === 'localhost' || host === os.hostname().toLowerCase() || `${os.hostname().toLowerCase()}.local` === host || myAddresses().includes(host);
+}
+function allowed(req) {
+  const ip = clientIp(req);
+  if (!hostAllowed(req)) return false;
+  if (isLocal(ip)) return true;
+  return !!settings.data.lanAccess && PRIVATE.test(ip);
+}
+
+// ---------- helpers ----------
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+
+function send(res, status, body, headers = {}) {
+  const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
+  res.writeHead(status, {
+    'Content-Type': isObj ? 'application/json; charset=utf-8' : 'text/plain; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    ...headers,
+  });
+  res.end(isObj ? JSON.stringify(body) : body);
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    // Requiring JSON means another website cannot post to us from a visitor's browser without a CORS preflight (which we never allow).
+    if (!/^application\/json/i.test(req.headers['content-type'] || '')) return reject(Object.assign(new Error('json required'), { status: 415 }));
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => { size += c.length; if (size > 64 * 1024) { reject(Object.assign(new Error('too large'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch (e) { reject(Object.assign(new Error('bad json'), { status: 400 })); } });
+    req.on('error', reject);
+  });
+}
+
+function serveStatic(req, res, urlPath) {
+  let p = decodeURIComponent(urlPath);
+  if (p === '/' || !path.extname(p)) p = '/index.html'; // single-page app
+  const file = path.normalize(path.join(PUBLIC, p));
+  if (!file.startsWith(PUBLIC + path.sep)) return send(res, 403, 'forbidden');
+  fs.readFile(file, (err, buf) => {
+    if (err) return send(res, 404, 'not found');
+    send(res, 200, buf, {
+      'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
+      'Cache-Control': p === '/sw.js' ? 'no-cache' : 'no-cache',
+      'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'",
+    });
+  });
+}
+
+function state(req, url) {
+  // Demo only: ?as=<ip> pretends the page was opened from that device (to try "this is my phone").
+  const asIp = DEMO && url && url.searchParams.get('as');
+  const me = registry.byIp(asIp || clientIp(req));
+  const devices = registry.list();
+  return {
+    version: VERSION,
+    demo: DEMO,
+    now: Date.now(),
+    host: { name: os.hostname(), urls: phoneUrls() },
+    scan: { running: scanState.running, progress: scanState.progress, lastAt: scanState.lastAt, lastDurationMs: scanState.lastDurationMs, lastError: scanState.lastError, intervalMin: settings.data.scanIntervalMin },
+    networks: scanState.networks.map((n) => ({ range: n.range, gateway: n.gateway, ip: n.ip })),
+    doubleNat: scanState.doubleNat,
+    devices,
+    rooms: registry.rooms(),
+    types: TYPES,
+    portInfo: PORT_INFO,
+    events: events.recent(60).map((e) => ({ ...e, deviceName: e.deviceId && registry.get(e.deviceId) ? registry.get(e.deviceId).name : null })),
+    me: me && !me.isSelf ? { id: me.id, name: me.name, named: me.named, type: me.type } : null,
+    viaLocalhost: isLocal(clientIp(req)),
+  };
+}
+
+function phoneUrls() {
+  const nets = scanState.networks.length ? scanState.networks.map((n) => n.ip) : myAddresses().filter((a) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a));
+  return nets.map((ip) => `http://${ip}:${PORT}`);
+}
+
+// ---------- routes ----------
+async function api(req, res, url) {
+  const m = url.pathname.match(/^\/api\/devices\/([^/]+)(\/forget)?$/);
+  if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, state(req, url));
+  if (req.method === 'GET' && url.pathname === '/api/whoami') {
+    const me = registry.byIp(clientIp(req));
+    return send(res, 200, { ip: clientIp(req), device: me });
+  }
+  if (req.method === 'POST' && url.pathname === '/api/scan') {
+    await readJson(req);
+    const started = !scanState.running;
+    if (started) runScan('manual').then(scheduleScans);
+    return send(res, 202, { started });
+  }
+  if (req.method === 'POST' && m) {
+    const id = decodeURIComponent(m[1]);
+    const body = await readJson(req);
+    if (m[2]) {
+      if (body.confirm !== true) return send(res, 400, { error: 'confirmation required' });
+      const ok = registry.forget(id);
+      if (ok) log.info('forgot device', id);
+      return send(res, ok ? 200 : 404, { ok });
+    }
+    const v = registry.update(id, body);
+    if (!v) return send(res, 404, { error: 'not found' });
+    log.info('device updated', id, { name: v.name, type: v.type, room: v.room });
+    return send(res, 200, { device: v });
+  }
+  return send(res, 404, { error: 'not found' });
+}
+
+const server = http.createServer(async (req, res) => {
+  if (!allowed(req)) {
+    log.warn('refused', clientIp(req), req.headers.host);
+    return send(res, 403, 'גישה נחסמה. אפשר לאפשר גישה מהרשת הביתית בהגדרות של מרכז הבית במחשב.');
+  }
+  const url = new URL(req.url, 'http://x');
+  try {
+    if (url.pathname.startsWith('/api/')) return await api(req, res, url);
+    if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'method not allowed');
+    return serveStatic(req, res, url.pathname);
+  } catch (e) {
+    if (!e.status) log.error('request failed', req.method, url.pathname, e);
+    if (!res.headersSent) send(res, e.status || 500, { error: e.status ? e.message : 'שגיאה פנימית' });
+  }
+});
+
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') { log.error(`port ${PORT} is busy – is the hub already running?`); console.error(`הפורט ${PORT} תפוס. כנראה מרכז הבית כבר פועל: http://localhost:${PORT}`); process.exit(1); }
+  log.error('server error', e);
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  log.info(`home hub ${VERSION} listening on :${PORT}${DEMO ? ' (demo)' : ''}, data in ${DATA}`);
+  console.log(`מרכז הבית פועל: http://localhost:${PORT}`);
+  runScan('startup').then(scheduleScans);
+});
+
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { registry.store.saveNow(); events.store.saveNow(); settings.saveNow(); } catch (e) { /* ignore */ } process.exit(0); });
+process.on('uncaughtException', (e) => log.error('uncaught', e));
+process.on('unhandledRejection', (e) => log.error('unhandled', e));

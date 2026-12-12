@@ -1,3 +1,4 @@
 # Local data: scan results, device names, history, cached vendor list, passwords. Never committed.
 data/
+data-demo/
 logs/
