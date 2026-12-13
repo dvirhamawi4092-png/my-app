@@ -19,7 +19,7 @@ function appleModel(mdns) {
 function appleModelType(model) {
   if (!model) return null;
   if (/^iPhone/i.test(model)) return { type: 'phone', label: 'iPhone' };
-  if (/^iPad/i.test(model)) return { type: 'phone', label: 'iPad', sub: 'טאבלט' };
+  if (/^iPad/i.test(model)) return { type: 'tablet', label: 'iPad' };
   if (/^iPod/i.test(model)) return { type: 'phone', label: 'iPod' };
   if (/^AppleTV/i.test(model)) return { type: 'streamer', label: 'Apple TV' };
   if (/^AudioAccessory/i.test(model)) return { type: 'speaker', label: 'HomePod' };

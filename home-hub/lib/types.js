@@ -6,6 +6,7 @@ const TYPES = {
   computer: { he: 'מחשב',            icon: '🖥️' },
   laptop:   { he: 'מחשב נייד',        icon: '💻' },
   phone:    { he: 'טלפון',            icon: '📱' },
+  tablet:   { he: 'טאבלט',            icon: '📲' },
   tv:       { he: 'טלוויזיה',          icon: '📺' },
   streamer: { he: 'סטרימר',           icon: '📦' },
   camera:   { he: 'מצלמה',            icon: '📷' },

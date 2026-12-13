@@ -537,7 +537,7 @@ function drawer() {
   const types = S.data.types;
   const ports = x.ports || [];
   const services = x.mdns ? Object.keys(x.mdns.services || {}) : [];
-  const isPhone = x.type === 'phone' || x.type === 'laptop';
+  const isPhone = x.type === 'phone' || x.type === 'laptop' || x.type === 'tablet';
   const isMe = S.data.me && S.data.me.id === x.id;
   const rows = [
     ['מצב', x.online ? '<span class="chip on">● מחובר</span>' : `<span class="chip off">לא מחובר · נראה ${ago(x.lastSeen)}</span>`],
@@ -556,7 +556,7 @@ function drawer() {
 
   ${isPhone && !x.named ? `<div class="hint">${isMe
     ? '👋 זה המכשיר שממנו אתה גולש עכשיו. כתוב למטה של מי הוא.'
-    : `<b>איך יודעים של מי ${x.type === 'phone' ? 'הטלפון' : 'המחשב'} הזה?</b><ol>
+    : `<b>איך יודעים של מי ${x.type === 'phone' ? 'הטלפון' : x.type === 'tablet' ? 'הטאבלט' : 'המחשב'} הזה?</b><ol>
       <li>הכי קל: פתח את מרכז הבית <b>מהטלפון עצמו</b>, בכתובת ${S.data.host.urls.map((u) => `<b class="pii ltr">${esc(u)}</b>`).join(' או ')} – ויופיע כפתור "זה המכשיר שלי".</li>
       <li>או: בטלפון, הגדרות ← Wi-Fi ← ⓘ ליד הרשת. אם "כתובת Wi-Fi" היא ${pii(x.mac || '')}, או כתובת ה-IP היא ${pii(x.ip)} – זה הוא.</li></ol>`}</div>` : ''}
 

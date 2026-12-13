@@ -115,7 +115,7 @@ function evaluate(scan) {
 }
 
 const DAY = 24 * 3600 * 1000;
-const PRESENCE = new Set(['phone', 'laptop']);
+const PRESENCE = new Set(['phone', 'laptop', 'tablet']); // they sleep or leave on purpose: not "unstable"
 
 function hDur(ms) {
   const m = Math.max(1, Math.round(ms / 60000));

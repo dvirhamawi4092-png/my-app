@@ -107,3 +107,18 @@ test('a known device that opens the hub from a new IP keeps its identity', () =>
   assert.strictEqual(v.id, 'mac:aa:00:00:00:00:01');
   assert.strictEqual(r.byIp('10.0.0.8').id, 'mac:aa:00:00:00:00:01');
 });
+
+test('a tablet the user marked as "טאבלט": no arrive / leave messages, and a short sleep does not count as offline', () => {
+  let t = 0;
+  const r = new Registry(tmp(), { now: () => t, startedAt: 0 });
+  const tab = d('aa:00:00:00:00:05', '10.0.0.11');
+  r.applyScan({ devices: [tab] });
+  r.update('mac:aa:00:00:00:00:05', { type: 'tablet', name: 'טאבלט חדר תופים' });
+  t += 10 * MIN;
+  const events = [];
+  for (let i = 0; i < 5; i++) { t += 5 * MIN; events.push(...r.applyScan({ devices: [] })); }
+  assert.strictEqual(r.get('mac:aa:00:00:00:00:05').online, true, '25 minutes asleep is still "at home"');
+  for (let i = 0; i < 3; i++) { t += 5 * MIN; events.push(...r.applyScan({ devices: [] })); }
+  t += 5 * MIN; events.push(...r.applyScan({ devices: [tab] }));
+  assert.deepStrictEqual(events.filter((e) => e.kind === 'left' || e.kind === 'arrived'), []);
+});

@@ -8,6 +8,8 @@ const { TYPES } = require('./types');
 
 const DAY = 24 * 3600 * 1000;
 const PRESENCE_TYPES = new Set(['phone', 'laptop']); // "arrived home / left" is logged for these
+// Devices that sleep and stop answering while they stay at home (a tablet on a shelf): wait longer before calling them offline.
+const MISS_LIMIT = { phone: 3, laptop: 3, tablet: 6 };
 const STARTUP_QUIET_MS = 3 * 60 * 1000; // no arrive/leave events right after start-up: avoids noise
 
 // Fields copied from each scan (everything the scanner learned), the rest is ours.
@@ -107,7 +109,7 @@ class Registry {
         rec.missed = (rec.missed || 0) + 1;
         const type = (rec.user && rec.user.type) || rec.auto.type;
         // Phones sleep and skip answers; call them gone only after several misses.
-        const limit = PRESENCE_TYPES.has(type) ? 3 : 2;
+        const limit = MISS_LIMIT[type] || 2;
         if (rec.online && rec.missed >= limit) {
           rec.online = false;
           if (!quiet && PRESENCE_TYPES.has(type)) events.push({ kind: 'left', deviceId: rec.id });

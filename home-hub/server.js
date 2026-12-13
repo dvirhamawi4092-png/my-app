@@ -331,8 +331,8 @@ async function macOf(ip) {
 /** What the browser says about itself: enough to tell a phone from a computer. */
 function uaHint(ua = '') {
   if (/iPhone/i.test(ua)) return { type: 'phone', label: 'iPhone' };
-  if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && /Mobile\//.test(ua))) return { type: 'phone', label: 'iPad' };
-  if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? { type: 'phone', label: 'טלפון Android' } : { type: 'phone', label: 'טאבלט Android' };
+  if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && /Mobile\//.test(ua))) return { type: 'tablet', label: 'iPad' };
+  if (/Android/i.test(ua)) return /Mobile/i.test(ua) ? { type: 'phone', label: 'טלפון Android' } : { type: 'tablet', label: 'טאבלט Android' };
   if (/Windows NT|Macintosh|CrOS|Linux x86/i.test(ua)) return { type: 'computer', label: 'מחשב' };
   return {};
 }
