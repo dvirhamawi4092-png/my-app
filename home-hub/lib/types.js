@@ -7,6 +7,7 @@ const TYPES = {
   laptop:   { he: 'מחשב נייד',        icon: '💻' },
   phone:    { he: 'טלפון',            icon: '📱' },
   tablet:   { he: 'טאבלט',            icon: '📲' },
+  watch:    { he: 'שעון חכם',          icon: '⌚' },
   tv:       { he: 'טלוויזיה',          icon: '📺' },
   streamer: { he: 'סטרימר',           icon: '📦' },
   camera:   { he: 'מצלמה',            icon: '📷' },

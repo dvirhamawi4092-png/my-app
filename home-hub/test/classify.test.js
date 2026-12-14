@@ -99,3 +99,9 @@ test('Deco in access-point mode (address from the ISP router) is an access point
   assert.strictEqual(r.name, 'נקודת גישה TP-Link');
   assert.strictEqual(classify(base({ vendor: 'TP-LINK TECHNOLOGIES CO.,LTD.', ports: [443, 554, 2020] })).type, 'camera');
 });
+
+test('a Garmin watch is a smart watch, not a phone or an unknown device', () => {
+  const { classify } = require('../lib/classify');
+  const r = classify({ ip: '10.0.0.30', mac: 'c8:3e:99:00:00:01', vendor: 'Garmin International', ports: [] }, {});
+  assert.strictEqual(r.type, 'watch');
+});

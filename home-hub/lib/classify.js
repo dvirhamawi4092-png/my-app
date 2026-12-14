@@ -59,12 +59,13 @@ const VENDOR_RULES = [
   [/samsung|lg electronics|sony corporation|sony$|philips/i, 'tv', 2, 'מייצר גם טלוויזיות'],
   [/samsung|xiaomi|oneplus|oppo|vivo mobile|motorola|google|huawei device|honor|realme|nothing tech/i, 'phone', 2, 'מייצר גם טלפונים'],
   [/amazon/i, 'speaker', 2, 'Amazon (Echo / Fire TV)'],
+  [/garmin|fitbit|polar electro|suunto|huami|zepp|coros|withings/i, 'watch', 8, 'יצרן שעונים חכמים'],
   [/nvidia/i, 'streamer', 3, 'NVIDIA (Shield)'],
 ];
 
 // Name / hostname / title patterns.
 const NAME_RULES = [
-  [/\biphone\b/i, 'phone', 10], [/\bipad\b/i, 'phone', 9], [/\b(android|galaxy|pixel|redmi|poco|oneplus|huawei-p|oppo|vivo|xperia|moto ?g)\b/i, 'phone', 6],
+  [/\biphone\b/i, 'phone', 10], [/\bipad\b/i, 'tablet', 9], [/\b(android|galaxy|pixel|redmi|poco|oneplus|huawei-p|oppo|vivo|xperia|moto ?g)\b/i, 'phone', 6],
   [/macbook/i, 'laptop', 10], [/\b(imac|mac-?mini|mac-?studio|mac-?pro)\b/i, 'computer', 9],
   [/^laptop-|notebook|thinkpad|\bxps\b|zenbook|vivobook|ideapad|surface|chromebook/i, 'laptop', 8], [/^desktop-|\bpc\b|workstation/i, 'computer', 7],
   [/printer|deskjet|officejet|laserjet|envy|pixma|ecotank|^brn[0-9a-f]{6}|^epson|mfc-|hl-l|dcp-/i, 'printer', 9],
