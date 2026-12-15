@@ -115,7 +115,8 @@ function evaluate(scan) {
 }
 
 const DAY = 24 * 3600 * 1000;
-const PRESENCE = new Set(['phone', 'laptop', 'tablet', 'watch']); // they sleep or leave on purpose: not "unstable"
+const PRESENCE = new Set(['phone', 'laptop', 'tablet', 'watch']);
+const SHORT_DROP_MS = 30 * 60 * 1000; // they sleep or leave on purpose: not "unstable"
 
 function hDur(ms) {
   const m = Math.max(1, Math.round(ms / 60000));
@@ -132,14 +133,22 @@ function evaluateHome({ devices = [], internet = null, plan = null, now = Date.n
   for (const d of devices) {
     if (PRESENCE.has(d.type) || d.isSelf || !d.availability) continue;
     const day = d.availability.filter(([t]) => now - t < DAY);
-    let flips = 0;
-    for (let i = 1; i < day.length; i++) if (day[i][1] !== day[i - 1][1]) flips++;
-    if (flips < 8) continue;
+    // Count only short drops: offline for up to 30 minutes between two times it was online.
+    // A computer that is used for an hour and then turned off is not "unstable".
+    let drops = 0;
+    let offStart = null;
+    for (let i = 0; i < day.length; i++) {
+      const [t, up] = day[i];
+      if (!up) { if (offStart === null && i > 0 && day[i - 1][1]) offStart = t; continue; }
+      if (offStart !== null && t - offStart <= SHORT_DROP_MS) drops++;
+      offStart = null;
+    }
+    if (drops < 4) continue;
     const wired = d.isGateway || ['computer', 'nas', 'ap', 'router'].includes(d.type);
     items.push({
       id: `flapping:${d.id}`, level: 'recommended', deviceId: d.id,
       title: `"${d.name}" מתנתק ומתחבר שוב ושוב`,
-      what: `${d.icon || ''} ${d.name} התנתק מהרשת וחזר ${Math.round(flips / 2)} פעמים ב-24 השעות האחרונות.`.trim(),
+      what: `${d.icon || ''} ${d.name} התנתק מהרשת לזמן קצר וחזר ${drops} פעמים ב-24 השעות האחרונות, בזמן שהיה אמור להיות מחובר.`.trim(),
       why: 'מכשיר שמתנתק כל הזמן לא עובד כמו שצריך: מצלמה מפספסת הקלטות, טלוויזיה נתקעת, מכשיר חכם לא מגיב מהאפליקציה.',
       steps: wired
         ? ['בדוק שהכבל של המכשיר מחובר היטב בשני הצדדים, ונסה כבל או שקע אחר בנתב.', 'כבה את המכשיר לחצי דקה והדלק שוב.', 'אם זה ממשיך, לחץ "תזכיר לי בעוד שבוע" ונבדוק שוב.']

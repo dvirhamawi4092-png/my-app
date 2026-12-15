@@ -32,6 +32,13 @@ test('a device that keeps dropping off is reported; phones are not', () => {
   assert.deepStrictEqual(items.map((i) => i.id), ['flapping:mac:1']);
 });
 
+test('a computer that is turned on and off a few times a day is not "unstable"', () => {
+  // On for an hour, off for three, four times: 8 switches, but no short drops.
+  const av = [];
+  for (let t = now - 23 * H; t < now; t += 5 * 60000) av.push([t, Math.floor((now - t) / H) % 4 === 0 ? 1 : 0]);
+  assert.deepStrictEqual(evaluateHome({ now, devices: [{ id: 'mac:9', name: 'מחשב חדר תופים', type: 'computer', availability: av }] }), []);
+});
+
 test('internet: repeated outages, speed far below the plan, plan not set', () => {
   const internet = {
     checks24: 500,
