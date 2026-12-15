@@ -43,10 +43,11 @@ function dedupeNames(devices) {
 
 /** Hostnames like "Danas-MacBook-Air" read better as "Danas MacBook Air". */
 function prettyHost(h) {
+  // Android's default network name is "android-" + a random code: say what it is instead of showing the code.
+  const raw = String(h || '').replace(/\.local\.?$/i, '').trim();
+  if (/^android[-_ ]?[0-9a-z]{6,}$/i.test(raw) && /\d/.test(raw)) return 'מכשיר Android';
   const c = cleanName(h);
   if (!c) return null;
-  // Android's default network name is "android-" + a random code: say what it is instead of showing the code.
-  if (/^android[-_ ]?[0-9a-z]{6,}$/i.test(c) && /\d/.test(c)) return 'מכשיר Android';
   if (/^[A-Za-z0-9-_]+$/.test(c) && /[-_]/.test(c) && !/^(DESKTOP|LAPTOP)-/i.test(c)) {
     // Drop trailing serial / MAC-like tokens: "shellyplug-s-C82B96" -> "shellyplug s"
     const parts = c.split(/[-_]/).filter(Boolean);
