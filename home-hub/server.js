@@ -28,6 +28,7 @@ const settings = new JsonStore(path.join(DATA, 'settings.json'), {
   speedIntervalHours: 6,   // automatic speed test; 0 = only when asked
 });
 const registry = new Registry(DATA);
+const floor = new (require('./lib/floormap').FloorMap)(DATA);
 const events = new EventLog(DATA);
 
 // ---------- Telegram notifications ----------
@@ -367,6 +368,7 @@ async function state(req, url) {
     telegram: telegramState(),
     todo: todoState(),
     security: securityState(),
+    map: floor.data,
     doubleNat: scanState.doubleNat,
     devices,
     rooms: registry.rooms(),
@@ -457,7 +459,7 @@ async function api(req, res, url) {
     if (!isLocal(clientIp(req)) || body.confirm !== true) return send(res, 403, { error: 'forbidden' });
     send(res, 200, { ok: true });
     log.info('shutdown requested (install / update)');
-    try { registry.store.saveNow(); events.store.saveNow(); settings.saveNow(); internet.store.saveNow(); } catch (e) { /* ignore */ }
+    try { registry.store.saveNow(); events.store.saveNow(); settings.saveNow(); internet.store.saveNow(); floor.store.saveNow(); } catch (e) { /* ignore */ }
     setTimeout(() => process.exit(0), 200);
     return undefined;
   }
@@ -472,6 +474,40 @@ async function api(req, res, url) {
     const started = !speed.running;
     if (started) runSpeedtest('manual');
     return send(res, 202, { started });
+  }
+  // Home map: rooms and device positions. Putting a device inside a room also sets its room.
+  if (req.method === 'POST' && url.pathname === '/api/map') {
+    const body = await readJson(req);
+    if (body.action === 'wifi') { floor.addWifi(body.point || {}); return send(res, 200, { ok: true }); }
+    if (body.action === 'wifi-clear') {
+      if (body.confirm !== true) return send(res, 200, { ok: false, error: 'נדרש אישור' });
+      floor.clearWifi(); return send(res, 200, { ok: true });
+    }
+    try { floor.setLayout(body); } catch (e) { return send(res, 200, { ok: false, error: e.message }); }
+    let moved = 0;
+    for (const [id, p] of Object.entries(floor.data.devices)) {
+      const dev = registry.get(id);
+      const room = floor.roomAt(p.x, p.y);
+      if (dev && room && dev.room !== room.name) { registry.update(id, { room: room.name }); moved++; }
+    }
+    return send(res, 200, { ok: true, moved });
+  }
+  // Local Wi-Fi test: the phone downloads filler bytes from this computer. Nothing leaves the home network.
+  if (req.method === 'GET' && url.pathname === '/api/wifitest') {
+    const bytes = Math.min(8 * 1024 * 1024, Math.max(0, Number(url.searchParams.get('bytes')) || 0));
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': bytes, 'Cache-Control': 'no-store' });
+    const chunk = Buffer.alloc(64 * 1024, 0x5a);
+    let left = bytes;
+    const pump = () => {
+      while (left > 0) {
+        const n = Math.min(left, chunk.length);
+        left -= n;
+        if (!res.write(n === chunk.length ? chunk : chunk.subarray(0, n))) { res.once('drain', pump); return; }
+      }
+      res.end();
+    };
+    pump();
+    return undefined;
   }
   if (req.method === 'POST' && url.pathname === '/api/fix') {
     const body = await readJson(req);
@@ -515,6 +551,7 @@ async function api(req, res, url) {
     if (m[2]) {
       if (body.confirm !== true) return send(res, 400, { error: 'confirmation required' });
       const ok = registry.forget(id);
+      if (ok) floor.forget(id);
       if (ok) log.info('forgot device', id);
       return send(res, ok ? 200 : 404, { ok });
     }
@@ -566,6 +603,6 @@ server.on('error', (e) => {
 server.once('listening', onListening);
 server.listen({ port: PORT, host: '::', ipv6Only: false });
 
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { registry.store.saveNow(); events.store.saveNow(); settings.saveNow(); internet.store.saveNow(); } catch (e) { /* ignore */ } process.exit(0); });
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { try { registry.store.saveNow(); events.store.saveNow(); settings.saveNow(); internet.store.saveNow(); floor.store.saveNow(); } catch (e) { /* ignore */ } process.exit(0); });
 process.on('uncaughtException', (e) => log.error('uncaught', e));
 process.on('unhandledRejection', (e) => log.error('unhandled', e));

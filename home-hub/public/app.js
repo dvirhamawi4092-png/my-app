@@ -22,6 +22,7 @@ const ui = {
   photo: localStorage.getItem('hub.photo') === '1',
   plan: null, // the plan form while it is being filled: { down, up }
   tgToken: '', busy: false,
+  mapMode: null, mapSel: null, placing: null, roomName: '', drag: null, measuring: false,
 };
 
 // ---------- helpers ----------
@@ -88,6 +89,7 @@ function nav() {
 }
 
 function render() {
+  if (ui.drag) return; // never redraw under a finger that is dragging something on the map
   const app = document.getElementById('app');
   document.body.classList.toggle('photo', ui.photo);
   if (!S.data) { morph(app, `<div class="boot">${S.error ? esc(S.error) : 'טוען את מרכז הבית…'}</div>`); return; }
@@ -202,7 +204,6 @@ function soon(title, icon, items) {
   return () => `<div class="head"><h1>${icon} ${title}</h1></div><div class="card soon"><div class="big">${icon}</div><h2>המסך הזה בבנייה</h2><p class="mut">הוא יגיע בשלבים הבאים, ויכלול:</p><ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul></div>`;
 }
 SCREENS.cameras = soon('מצלמות', '📷', ['הוספת מצלמה לפי יצרן או כתובת RTSP', 'בדיקת חיבור עם הודעות שגיאה ברורות', 'שידור חי']);
-SCREENS.map = soon('מפה', '🗺️', ['תוכנית הדירה', 'גרירת מכשירים לחדרים', 'מפת חום של ה-Wi-Fi']);
 
 // ---------- internet ----------
 const NET_STATUS = {
@@ -454,6 +455,220 @@ SCREENS.security = () => {
   </div>`;
 };
 
+// ---------- מפה ----------
+const MW = 100, MH = 70;
+const MAP = { local: null, src: null, saveT: null, pendingUntil: 0 };
+// A local copy of the layout that we edit; it follows the server only while nothing is being dragged or saved.
+function mapData() {
+  if (!MAP.local || (MAP.src !== S.data.map && !ui.drag && Date.now() > MAP.pendingUntil)) {
+    MAP.local = JSON.parse(JSON.stringify(S.data.map));
+    MAP.src = S.data.map;
+  }
+  return MAP.local;
+}
+function saveLayout(msg) {
+  MAP.pendingUntil = Date.now() + 5000;
+  clearTimeout(MAP.saveT);
+  MAP.saveT = setTimeout(async () => {
+    try {
+      const r = await api('/api/map', { rooms: MAP.local.rooms, devices: MAP.local.devices });
+      if (msg) toast(msg); else if (r.moved) toast('החדר של המכשיר עודכן');
+    } catch (err) { toast(err.message); }
+    await refresh();
+    MAP.pendingUntil = 0;
+  }, 250);
+}
+const TEMPLATE = [['סלון', 2, 2, 38, 30], ['מטבח', 40, 2, 22, 20], ['חדר שינה', 64, 2, 34, 24], ['חדר ילדים', 64, 28, 34, 22], ['חדר עבודה', 2, 34, 26, 22], ['אמבטיה', 40, 24, 22, 14], ['מרפסת', 2, 58, 40, 10]];
+
+function heatColor(m) { return m >= 150 ? '#34d399' : m >= 60 ? '#a3e635' : m >= 20 ? '#ffa94d' : '#ff5d6c'; }
+function heatLayer(points) {
+  if (!points.length) return '';
+  const cells = [];
+  const S2 = 2.5;
+  for (let y = 0; y < MH; y += S2) {
+    for (let x = 0; x < MW; x += S2) {
+      const cx = x + S2 / 2, cy = y + S2 / 2;
+      let num = 0, den = 0, near = Infinity;
+      for (const p of points) {
+        const d2 = (p.x - cx) ** 2 + (p.y - cy) ** 2;
+        near = Math.min(near, d2);
+        const w = 1 / Math.max(1, d2);
+        num += w * p.mbps; den += w;
+      }
+      if (near > 22 * 22) continue; // too far from any measurement: show nothing rather than guess
+      cells.push(`<rect x="${x}" y="${y}" width="${S2}" height="${S2}" fill="${heatColor(num / den)}"/>`);
+    }
+  }
+  return `<g class="heat" filter="url(#soft)">${cells.join('')}</g>`;
+}
+
+function planSvg(m, mode) {
+  const devs = S.data.devices;
+  const pins = Object.entries(m.devices).map(([id, p]) => [devById(id), p]).filter(([d]) => d);
+  const wifi = S.data.map.wifi || [];
+  return `<svg class="plan mode-${mode}" viewBox="0 0 ${MW} ${MH}" data-key="plan" role="img" aria-label="מפת הבית">
+    <defs><filter id="soft" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="1.4"/></filter><pattern id="grid" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M5 0H0V5" fill="none" stroke="rgba(255,255,255,.05)" stroke-width=".2"/></pattern></defs>
+    <rect class="floor" x="0" y="0" width="${MW}" height="${MH}" fill="url(#grid)"/>
+    ${mode === 'wifi' ? heatLayer(wifi) : ''}
+    ${m.rooms.map((r) => `<g class="room ${ui.mapSel === r.id ? 'sel' : ''}" data-room="${attr(r.id)}" data-key="r-${attr(r.id)}" transform="translate(${r.x} ${r.y})">
+      <rect class="rb" width="${r.w}" height="${r.h}" rx="1.2"/><text class="rn" x="${r.w / 2}" y="3.6">${esc(r.name)}</text>
+      ${mode === 'rooms' ? `<rect class="rz" data-rz="${attr(r.id)}" x="${r.w - 3.4}" y="${r.h - 3.4}" width="3.4" height="3.4" rx=".6"/>` : ''}</g>`).join('')}
+    ${mode === 'wifi' ? wifi.map((p, i) => `<g class="wp" data-key="w${i}" transform="translate(${p.x} ${p.y})"><circle r="1.6" fill="${heatColor(p.mbps)}"/><text y="-2.4">${Math.round(p.mbps)}</text></g>`).join('') : ''}
+    ${pins.map(([d, p]) => `<g class="pin ${d.online ? 'on' : 'off'}" data-dev="${attr(d.id)}" data-key="p-${attr(d.id)}" transform="translate(${p.x} ${p.y})">
+      <circle class="pb" r="2.7"/><text class="pi" y="1.1">${d.icon}</text><circle class="pd" cx="2" cy="-2" r=".8"/><title>${esc(d.name)}</title></g>`).join('')}
+  </svg>`;
+}
+
+SCREENS.map = () => {
+  const m = mapData();
+  const mode = ui.mapMode || (m.rooms.length ? 'devices' : 'rooms');
+  const placed = new Set(Object.keys(m.devices));
+  const tray = S.data.devices.filter((d) => !placed.has(d.id)).sort((a, b) => b.online - a.online || a.name.localeCompare(b.name, 'he'));
+  const sel = m.rooms.find((r) => r.id === ui.mapSel);
+  const placingDev = mode === 'devices' && ui.placing && devById(ui.placing);
+  const knownRooms = S.data.rooms.filter((n) => !m.rooms.some((r) => r.name === n));
+  const wifi = S.data.map.wifi || [];
+  let panel = '';
+  if (mode === 'rooms') {
+    panel = m.rooms.length ? `<div class="card" data-key="rooms-panel">
+      ${sel ? `<form class="room-form" data-form="room"><label>שם החדר<input class="inp" data-roomname value="${attr(ui.roomName)}" maxlength="32"></label><button class="btn pri" type="submit">שמור שם</button><button class="btn danger" type="button" data-act="room-del">מחק חדר</button><button class="btn ghost" type="button" data-act="room-unsel">סגור</button></form>`
+        : '<p class="mut small">גרור חדר כדי להזיז אותו, ואת הריבוע בפינה כדי לשנות גודל. לחיצה על חדר: שינוי שם או מחיקה.</p>'}
+      <div class="row-btns"><button class="btn" data-act="room-add">➕ הוסף חדר</button>${knownRooms.map((n) => `<button class="btn sm ghost" data-act="room-add" data-name="${attr(n)}">➕ ${esc(n)}</button>`).join('')}</div></div>`
+      : `<div class="card" data-key="rooms-empty"><h2>בוא נצייר את הבית</h2><p class="mut">אפשר להתחיל מתבנית של דירה ולשנות אותה (להזיז, לשנות גודל ושמות), או להוסיף חדרים אחד-אחד.</p>
+        <div class="row-btns"><button class="btn pri" data-act="room-template">התחל מתבנית</button><button class="btn" data-act="room-add">➕ הוסף חדר</button></div></div>`;
+  } else if (mode === 'devices') {
+    panel = `<div class="card" data-key="tray"><h2>מכשירים שעוד לא על המפה <span class="badge">${tray.length}</span></h2>
+      ${placingDev ? `<div class="hint place">👇 עכשיו לחץ במפה על המקום של <b>${esc(placingDev.name)}</b> <button class="btn sm ghost" data-act="place-cancel">ביטול</button></div>`
+        : '<p class="mut small">לחץ על מכשיר ואז על המקום שלו במפה (במחשב אפשר גם לגרור). החדר יירשם גם במסך "מכשירים". כדי להזיז מכשיר, גרור אותו במפה. כדי להוריד אותו, גרור אותו אל מחוץ למפה. לחיצה על מכשיר במפה פותחת אותו.</p>'}
+      ${tray.length ? `<div class="tray">${tray.map((d) => `<button class="chip-dev ${d.online ? '' : 'off'} ${ui.placing === d.id ? 'sel' : ''}" data-tray="${attr(d.id)}" data-key="t-${attr(d.id)}"><span>${d.icon}</span>${esc(d.name)}</button>`).join('')}</div>` : '<p class="mut">כל המכשירים על המפה. 🎉</p>'}</div>`;
+  } else {
+    panel = `<div class="card" data-key="wifi-panel"><h2>📶 מפת Wi-Fi</h2>
+      ${S.data.viaLocalhost ? '<div class="hint warn">את המדידה עושים <b>מהטלפון</b>: פתח את מרכז הבית בטלפון, עבור למסך "מפה" ← "Wi-Fi".</div>' : ''}
+      <ol class="steps"><li>עמוד עם הטלפון במקום כלשהו בבית.</li><li>לחץ על המקום הזה במפה. הטלפון ימדוד כמה מהר הוא מקבל מידע מהמחשב (3 שניות).</li><li>חזור על זה בכמה מקומות. כל חדר, ובמיוחד מקומות שבהם האינטרנט מרגיש איטי.</li></ol>
+      <div class="legend"><span><i style="background:#34d399"></i>מצוין (150+ מגה)</span><span><i style="background:#a3e635"></i>טוב</span><span><i style="background:#ffa94d"></i>חלש</span><span><i style="background:#ff5d6c"></i>גרוע (פחות מ-20)</span></div>
+      <p class="mut small">המדידה היא בין הטלפון למחשב שבו רץ מרכז הבית, בתוך הבית בלבד. היא לא משתמשת באינטרנט. כדי שהתוצאה תשקף את ה-Wi-Fi, עדיף שהמחשב יהיה מחובר לנתב בכבל.</p>
+      ${ui.measuring ? '<p class="lv-good">⏳ מודד… אל תזוז</p>' : ''}
+      ${wifi.length ? `<div class="row-btns"><span class="mut small">${wifi.length} מדידות</span><button class="btn sm danger" data-act="wifi-clear">מחק את כל המדידות</button></div>` : ''}</div>`;
+  }
+  return `<div class="head"><div><h1>🗺️ מפה</h1><div class="mut">הבית שלך, החדרים, ואיפה ה-Wi-Fi חזק</div></div></div>
+  <div class="seg map-seg" role="group" aria-label="מצב"><button class="${mode === 'devices' ? 'on' : ''}" data-act="map-mode" data-val="devices">📱 מכשירים</button><button class="${mode === 'rooms' ? 'on' : ''}" data-act="map-mode" data-val="rooms">✏️ חדרים</button><button class="${mode === 'wifi' ? 'on' : ''}" data-act="map-mode" data-val="wifi">📶 Wi-Fi</button></div>
+  ${mode === 'devices' ? panel : ''}
+  <div class="plan-wrap">${planSvg(m, mode)}</div>
+  ${mode === 'devices' ? '' : panel}`;
+};
+
+// --- map pointer handling (works with a mouse and with a finger) ---
+function svgPoint(svg, e) {
+  const pt = svg.createSVGPoint();
+  pt.x = e.clientX; pt.y = e.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+document.addEventListener('pointerdown', (e) => {
+  if (ui.route !== 'map' || e.button > 0) return;
+  const svg = document.querySelector('svg.plan');
+  const mode = ui.mapMode || (mapData().rooms.length ? 'devices' : 'rooms');
+  const m = mapData();
+  const tray = e.target.closest('[data-tray]');
+  const rz = e.target.closest('[data-rz]');
+  const room = e.target.closest('[data-room]');
+  const pin = e.target.closest('[data-dev]');
+  if (tray && mode === 'devices') {
+    if (e.pointerType !== 'mouse') return; // a finger taps: choose the device, then tap its place on the map
+    const ghost = document.createElement('div');
+    ghost.className = 'ghost'; ghost.textContent = tray.textContent;
+    document.body.appendChild(ghost);
+    ui.drag = { kind: 'tray', id: tray.dataset.tray, ghost, sx: e.clientX, sy: e.clientY, moved: false };
+  } else if (svg && svg.contains(e.target)) {
+    const p = svgPoint(svg, e);
+    if (mode === 'rooms' && rz) { const r = m.rooms.find((x) => x.id === rz.dataset.rz); ui.drag = { kind: 'resize', r, p0: p, w0: r.w, h0: r.h, el: rz.closest('[data-room]') }; }
+    else if (mode === 'rooms' && room) { const r = m.rooms.find((x) => x.id === room.dataset.room); ui.drag = { kind: 'room', r, p0: p, x0: r.x, y0: r.y, el: room, moved: false }; }
+    else if (mode === 'devices' && ui.placing && !pin) {
+      m.devices[ui.placing] = { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 };
+      ui.placing = null; saveLayout(); render(); return;
+    }
+    else if (mode === 'devices' && pin) { const id = pin.dataset.dev; ui.drag = { kind: 'pin', id, p0: p, o: { ...m.devices[id] }, el: pin, moved: false }; }
+    else if (mode === 'wifi') { measureAt(p); return; }
+    else return;
+  } else return;
+  e.preventDefault();
+  try { e.target.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+});
+document.addEventListener('pointermove', (e) => {
+  const d = ui.drag;
+  if (!d) return;
+  e.preventDefault();
+  if (d.kind === 'tray') {
+    if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) > 6) d.moved = true;
+    d.ghost.style.left = `${e.clientX}px`; d.ghost.style.top = `${e.clientY}px`;
+    return;
+  }
+  const svg = document.querySelector('svg.plan');
+  const p = svgPoint(svg, e);
+  const dx = p.x - d.p0.x, dy = p.y - d.p0.y;
+  if (Math.hypot(dx, dy) > 0.8) d.moved = true;
+  if (d.kind === 'room') {
+    d.r.x = Math.round(Math.min(MW - d.r.w, Math.max(0, d.x0 + dx)) * 2) / 2;
+    d.r.y = Math.round(Math.min(MH - d.r.h, Math.max(0, d.y0 + dy)) * 2) / 2;
+    d.el.setAttribute('transform', `translate(${d.r.x} ${d.r.y})`);
+  } else if (d.kind === 'resize') {
+    d.r.w = Math.round(Math.min(MW - d.r.x, Math.max(6, d.w0 + dx)) * 2) / 2;
+    d.r.h = Math.round(Math.min(MH - d.r.y, Math.max(6, d.h0 + dy)) * 2) / 2;
+    d.el.querySelector('.rb').setAttribute('width', d.r.w); d.el.querySelector('.rb').setAttribute('height', d.r.h);
+    d.el.querySelector('.rn').setAttribute('x', d.r.w / 2);
+    const h = d.el.querySelector('.rz'); h.setAttribute('x', d.r.w - 3.4); h.setAttribute('y', d.r.h - 3.4);
+  } else if (d.kind === 'pin') {
+    d.x = d.o.x + dx; d.y = d.o.y + dy;
+    d.el.setAttribute('transform', `translate(${d.x} ${d.y})`);
+  }
+}, { passive: false });
+function endDrag(e) {
+  const d = ui.drag;
+  if (!d) return;
+  const m = mapData(); // still the copy that was being dragged (ui.drag is set)
+  ui.drag = null;
+  if (d.kind === 'tray') {
+    d.ghost.remove();
+    const svg = document.querySelector('svg.plan');
+    const box = svg && svg.getBoundingClientRect();
+    if (d.moved && box && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom) {
+      const p = svgPoint(svg, e);
+      m.devices[d.id] = { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2 };
+      saveLayout();
+    } else if (!d.moved) ui.placing = ui.placing === d.id ? null : d.id;
+  } else if (d.kind === 'pin') {
+    if (!d.moved) { render(); openDevice(d.id); return; }
+    if (d.x < -1 || d.y < -1 || d.x > MW + 1 || d.y > MH + 1) { delete m.devices[d.id]; saveLayout('המכשיר הורד מהמפה'); }
+    else { m.devices[d.id] = { x: Math.round(Math.min(MW, Math.max(0, d.x)) * 2) / 2, y: Math.round(Math.min(MH, Math.max(0, d.y)) * 2) / 2 }; saveLayout(); }
+  } else if (d.kind === 'room' && !d.moved) {
+    ui.mapSel = d.r.id; ui.roomName = d.r.name;
+  } else saveLayout();
+  render();
+}
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', (e) => { if (ui.drag && ui.drag.ghost) ui.drag.ghost.remove(); ui.drag = null; MAP.pendingUntil = 0; render(); });
+
+async function measureAt(p) {
+  if (ui.measuring) return;
+  if (S.data.viaLocalhost) { toast('את המדידה עושים מהטלפון, לא מהמחשב עצמו'); return; }
+  ui.measuring = true; render();
+  try {
+    const lat = [];
+    for (let i = 0; i < 4; i++) { const t = performance.now(); await fetch('/api/wifitest?bytes=0', { cache: 'no-store' }); lat.push(performance.now() - t); }
+    let bytes = 0;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 3000) {
+      const r = await fetch(`/api/wifitest?bytes=${2 * 1024 * 1024}&r=${Math.random()}`, { cache: 'no-store' });
+      bytes += (await r.arrayBuffer()).byteLength;
+    }
+    const mbps = (bytes * 8) / ((performance.now() - t0) / 1000) / 1e6;
+    lat.sort((a, b) => a - b);
+    await api('/api/map', { action: 'wifi', point: { x: Math.round(p.x * 2) / 2, y: Math.round(p.y * 2) / 2, mbps: Math.round(mbps * 10) / 10, ms: Math.round(lat[1]) } });
+    toast(`נמדד כאן: ${Math.round(mbps)} מגה${mbps < 20 ? ' – חלש' : mbps < 60 ? ' – בינוני' : ''}`);
+  } catch (err) { toast('המדידה נכשלה. בדוק שהטלפון מחובר ל-Wi-Fi של הבית'); }
+  ui.measuring = false;
+  await refresh();
+}
+
 // ---------- settings ----------
 const PREFS = [
   ['urgent', 'נמצאה בעיה דחופה', 'למשל מצלמה בלי סיסמה, או מכשיר שאפשר להשתלט עליו מהרשת'],
@@ -610,6 +825,8 @@ function go(route) {
 }
 
 document.addEventListener('click', async (e) => {
+  const chip = e.target.closest('[data-tray]');
+  if (chip && e.pointerType !== 'mouse') { ui.placing = ui.placing === chip.dataset.tray ? null : chip.dataset.tray; return render(); } // finger or keyboard; a mouse is handled by the drag code
   const el = e.target.closest('[data-go],[data-act],[data-set]');
   if (!el) return;
   if (el.dataset.go) return go(el.dataset.go);
@@ -631,6 +848,35 @@ document.addEventListener('click', async (e) => {
   if (act === 'speed-every') {
     try { await api('/api/settings', { speedIntervalHours: Number(el.dataset.val) }); toast('נשמר'); } catch (err) { toast(err.message); }
     return refresh();
+  }
+  if (act === 'map-mode') { ui.mapMode = el.dataset.val; ui.mapSel = null; ui.placing = null; return render(); }
+  if (act === 'place-cancel') { ui.placing = null; return render(); }
+  if (act === 'room-add' || act === 'room-template') {
+    const m = mapData();
+    if (act === 'room-template') m.rooms = TEMPLATE.map(([name, x, y, w, h], i) => ({ id: `r${Date.now().toString(36)}${i}`, name, x, y, w, h }));
+    else {
+      const n = m.rooms.length;
+      const name = el.dataset.name || `חדר ${n + 1}`;
+      m.rooms.push({ id: `r${Date.now().toString(36)}`, name, x: 4 + (n % 4) * 6, y: 4 + (n % 4) * 4, w: 24, h: 18 });
+      ui.mapSel = m.rooms[m.rooms.length - 1].id; ui.roomName = name;
+    }
+    ui.mapMode = 'rooms';
+    saveLayout(act === 'room-template' ? 'נוצרה תבנית. עכשיו התאם אותה לבית שלך' : null);
+    return render();
+  }
+  if (act === 'room-unsel') { ui.mapSel = null; return render(); }
+  if (act === 'room-del') {
+    const m = mapData();
+    const r = m.rooms.find((x) => x.id === ui.mapSel);
+    if (!r) return;
+    ui.modal = { title: `למחוק את "${r.name}" מהמפה?`, text: 'החדר יימחק מהציור. המכשירים יישארו במקומם על המפה, ושם החדר שלהם לא ישתנה.', ok: 'כן, מחק', danger: true,
+      run: async () => { m.rooms = m.rooms.filter((x) => x.id !== r.id); ui.mapSel = null; saveLayout('החדר נמחק'); render(); } };
+    return render();
+  }
+  if (act === 'wifi-clear') {
+    ui.modal = { title: 'למחוק את כל מדידות ה-Wi-Fi?', text: 'מפת ה-Wi-Fi תתרוקן, ואפשר יהיה למדוד מחדש.', ok: 'כן, מחק', danger: true,
+      run: async () => { await api('/api/map', { action: 'wifi-clear', confirm: true }); toast('המדידות נמחקו'); await refresh(); } };
+    return render();
   }
   if (act === 'fix') {
     const it = S.data.todo.items.find((x) => x.id === el.dataset.id);
@@ -674,6 +920,7 @@ document.addEventListener('input', (e) => {
   if (el.dataset.model) { ui[el.dataset.model] = el.value; render(); }
   if (el.dataset.draft && ui.draft) ui.draft[el.dataset.draft] = el.value;
   if (el.dataset.tg) ui.tgToken = el.value;
+  if ('roomname' in el.dataset) ui.roomName = el.value;
   if (el.dataset.plan) { ui.plan = ui.plan || { down: '', up: '' }; ui.plan[el.dataset.plan] = el.value; }
 });
 document.addEventListener('change', async (e) => {
@@ -686,6 +933,16 @@ document.addEventListener('change', async (e) => {
 });
 
 document.addEventListener('submit', async (e) => {
+  if (e.target.closest('[data-form="room"]')) {
+    e.preventDefault();
+    const m = mapData();
+    const r = m.rooms.find((x) => x.id === ui.mapSel);
+    const name = ui.roomName.trim();
+    if (!r || !name) return toast('כתוב שם לחדר');
+    r.name = name; ui.mapSel = null;
+    saveLayout(`נשמר: ${name}`);
+    return render();
+  }
   if (e.target.closest('[data-form="tg-token"]')) {
     e.preventDefault();
     const token = ui.tgToken.trim();
