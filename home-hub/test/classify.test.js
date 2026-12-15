@@ -105,3 +105,10 @@ test('a Garmin watch is a smart watch, not a phone or an unknown device', () => 
   const r = classify({ ip: '10.0.0.30', mac: 'c8:3e:99:00:00:01', vendor: 'Garmin International', ports: [] }, {});
   assert.strictEqual(r.type, 'watch');
 });
+
+test('Android\'s random network name becomes "מכשיר Android"', () => {
+  const { prettyHost } = require('../lib/naming');
+  assert.strictEqual(prettyHost('android-1x0ad42a'), 'מכשיר Android');
+  assert.strictEqual(prettyHost('android-3f9c2b7a1d4e5f60'), 'מכשיר Android');
+  assert.notStrictEqual(prettyHost('Android_TV'), 'מכשיר Android');
+});
