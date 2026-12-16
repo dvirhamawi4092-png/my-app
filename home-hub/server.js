@@ -479,6 +479,10 @@ async function api(req, res, url) {
   if (req.method === 'POST' && url.pathname === '/api/map') {
     const body = await readJson(req);
     if (body.action === 'wifi') { floor.addWifi(body.point || {}); return send(res, 200, { ok: true }); }
+    if (body.action === 'wifi-del') {
+      if (body.confirm !== true) return send(res, 200, { ok: false, error: 'נדרש אישור' });
+      return send(res, 200, floor.removeWifi(Number(body.t)) ? { ok: true } : { ok: false, error: 'המדידה כבר לא קיימת' });
+    }
     if (body.action === 'wifi-clear') {
       if (body.confirm !== true) return send(res, 200, { ok: false, error: 'נדרש אישור' });
       floor.clearWifi(); return send(res, 200, { ok: true });

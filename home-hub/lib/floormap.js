@@ -44,6 +44,15 @@ class FloorMap {
     this.store.save();
   }
 
+  /** Remove one measurement, found by its time stamp. Returns true if it was there. */
+  removeWifi(t) {
+    const n = this.data.wifi.length;
+    this.data.wifi = this.data.wifi.filter((p) => p.t !== t);
+    if (this.data.wifi.length === n) return false;
+    this.store.save();
+    return true;
+  }
+
   clearWifi() { this.data.wifi = []; this.store.save(); }
 
   /** Which room contains a point (smallest room wins, for a room drawn inside another). */

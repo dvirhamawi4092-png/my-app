@@ -513,7 +513,11 @@ function planSvg(m, mode) {
     ${m.rooms.map((r) => `<g class="room ${ui.mapSel === r.id ? 'sel' : ''}" data-room="${attr(r.id)}" data-key="r-${attr(r.id)}" transform="translate(${r.x} ${r.y})">
       <rect class="rb" width="${r.w}" height="${r.h}" rx="1.2"/><text class="rn" x="${r.w / 2}" y="3.6">${esc(r.name)}</text>
       ${mode === 'rooms' ? `<rect class="rz" data-rz="${attr(r.id)}" x="${r.w - 3.4}" y="${r.h - 3.4}" width="3.4" height="3.4" rx=".6"/>` : ''}</g>`).join('')}
-    ${mode === 'wifi' ? wifi.map((p, i) => `<g class="wp" data-key="w${i}" transform="translate(${p.x} ${p.y})"><circle r="1.6" fill="${heatColor(p.mbps)}"/><text y="-2.4">${Math.round(p.mbps)}</text></g>`).join('') : ''}
+    ${mode === 'wifi' ? wifi.map((p) => {
+      // The number goes above the dot, or below it when that would cover a room's name.
+      const below = m.rooms.some((r) => p.x >= r.x && p.x <= r.x + r.w && p.y - r.y < 7 && p.y >= r.y);
+      return `<g class="wp" data-wp="${p.t}" data-key="w${p.t}" transform="translate(${p.x} ${p.y})"><circle class="hit" r="3.2"/><circle r="1.6" fill="${heatColor(p.mbps)}"/><text y="${below ? 4.2 : -2.4}">${Math.round(p.mbps)}</text></g>`;
+    }).join('') : ''}
     ${pins.map(([d, p]) => `<g class="pin ${d.online ? 'on' : 'off'}" data-dev="${attr(d.id)}" data-key="p-${attr(d.id)}" transform="translate(${p.x} ${p.y})">
       <circle class="pb" r="2.7"/><text class="pi" y="1.1">${d.icon}</text><circle class="pd" cx="2" cy="-2" r=".8"/><title>${esc(d.name)}</title></g>`).join('')}
   </svg>`;
@@ -544,7 +548,7 @@ SCREENS.map = () => {
   } else {
     panel = `<div class="card" data-key="wifi-panel"><h2>📶 מפת Wi-Fi</h2>
       ${S.data.viaLocalhost ? '<div class="hint warn">את המדידה עושים <b>מהטלפון</b>: פתח את מרכז הבית בטלפון, עבור למסך "מפה" ← "Wi-Fi".</div>' : ''}
-      <ol class="steps"><li>עמוד עם הטלפון במקום כלשהו בבית.</li><li>לחץ על המקום הזה במפה. הטלפון ימדוד כמה מהר הוא מקבל מידע מהמחשב (3 שניות).</li><li>חזור על זה בכמה מקומות. כל חדר, ובמיוחד מקומות שבהם האינטרנט מרגיש איטי.</li></ol>
+      <ol class="steps"><li>עמוד עם הטלפון במקום כלשהו בבית.</li><li>לחץ על המקום הזה במפה. הטלפון ימדוד כמה מהר הוא מקבל מידע מהמחשב (3 שניות).</li><li>חזור על זה בכמה מקומות. כל חדר, ובמיוחד מקומות שבהם האינטרנט מרגיש איטי.</li><li>מדידה שנראית לא נכונה? לחץ על העיגול שלה כדי למחוק אותה, ומדוד שוב.</li></ol>
       <div class="legend"><span><i style="background:#34d399"></i>מצוין (150+ מגה)</span><span><i style="background:#a3e635"></i>טוב</span><span><i style="background:#ffa94d"></i>חלש</span><span><i style="background:#ff5d6c"></i>גרוע (פחות מ-20)</span></div>
       <p class="mut small">המדידה היא בין הטלפון למחשב שבו רץ מרכז הבית, בתוך הבית בלבד. היא לא משתמשת באינטרנט. כדי שהתוצאה תשקף את ה-Wi-Fi, עדיף שהמחשב יהיה מחובר לנתב בכבל.</p>
       ${ui.measuring ? '<p class="lv-good">⏳ מודד… אל תזוז</p>' : ''}
@@ -575,7 +579,7 @@ document.addEventListener('pointerdown', (e) => {
   if (tray && mode === 'devices') {
     if (e.pointerType !== 'mouse') return; // a finger taps: choose the device, then tap its place on the map
     const ghost = document.createElement('div');
-    ghost.className = 'ghost'; ghost.textContent = tray.textContent;
+    ghost.className = 'drag-ghost'; ghost.textContent = tray.textContent;
     document.body.appendChild(ghost);
     ui.drag = { kind: 'tray', id: tray.dataset.tray, ghost, sx: e.clientX, sy: e.clientY, moved: false };
   } else if (svg && svg.contains(e.target)) {
@@ -587,6 +591,7 @@ document.addEventListener('pointerdown', (e) => {
       ui.placing = null; saveLayout(); render(); return;
     }
     else if (mode === 'devices' && pin) { const id = pin.dataset.dev; ui.drag = { kind: 'pin', id, p0: p, o: { ...m.devices[id] }, el: pin, moved: false }; }
+    else if (mode === 'wifi' && e.target.closest('[data-wp]')) { askDeleteWifi(Number(e.target.closest('[data-wp]').dataset.wp)); return; }
     else if (mode === 'wifi') { measureAt(p); return; }
     else return;
   } else return;
@@ -646,6 +651,16 @@ function endDrag(e) {
 }
 document.addEventListener('pointerup', endDrag);
 document.addEventListener('pointercancel', (e) => { if (ui.drag && ui.drag.ghost) ui.drag.ghost.remove(); ui.drag = null; MAP.pendingUntil = 0; render(); });
+
+function askDeleteWifi(t) {
+  const p = (S.data.map.wifi || []).find((x) => x.t === t);
+  if (!p || ui.measuring) return;
+  ui.modal = { title: `למחוק את המדידה הזו (${Math.round(p.mbps)} מגה)?`,
+    text: `נמדדה ${dayTime(p.t)}${p.ms != null ? `, זמן תגובה ${p.ms} מילישניות` : ''}. אחרי המחיקה אפשר ללחוץ שוב על אותו מקום ולמדוד מחדש.`,
+    ok: 'כן, מחק', danger: true,
+    run: async () => { await api('/api/map', { action: 'wifi-del', t, confirm: true }); toast('המדידה נמחקה'); await refresh(); } };
+  render();
+}
 
 async function measureAt(p) {
   if (ui.measuring) return;

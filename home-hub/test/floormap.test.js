@@ -43,3 +43,14 @@ test('wifi points are capped and persisted, forget removes a pin', () => {
   m.store.saveNow();
   assert.strictEqual(new FloorMap(dir).data.wifi.length, 0);
 });
+
+test('one wifi measurement can be removed by its time stamp', () => {
+  const m = new FloorMap(tmp());
+  m.addWifi({ x: 1, y: 1, mbps: 5 });
+  m.data.wifi[0].t = 111;
+  m.addWifi({ x: 2, y: 2, mbps: 179 });
+  m.data.wifi[1].t = 222;
+  assert.strictEqual(m.removeWifi(111), true);
+  assert.deepStrictEqual(m.data.wifi.map((p) => p.mbps), [179]);
+  assert.strictEqual(m.removeWifi(111), false);
+});
