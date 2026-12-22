@@ -20,3 +20,7 @@
 
 הפעלה: צריך שרת (לא `file://`), למשל `cd rush-player && python3 -m http.server` ואז http://localhost:8000, או דרך GitHub Pages.
 ספריות כלולות בתיקייה `vendor/`: [alphaTab](https://alphatab.net) (MPL‑2.0) ו‑[pdf.js](https://mozilla.github.io/pdf.js/) (Apache‑2.0).
+
+## השלט שלי 📱🖥️
+
+`remote-control/` – שליטה במחשב Windows מהטלפון (מסך חי, עכבר, מקלדת), ברשת פרטית. [הוראות התקנה](remote-control/README.md)

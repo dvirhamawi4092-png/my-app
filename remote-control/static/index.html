@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0b0d14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>השלט שלי</title>
+<link rel="manifest" href="/static/manifest.json">
+<link rel="icon" href="/static/icon-192.png">
+<link rel="apple-touch-icon" href="/static/icon-192.png">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<form id="login" hidden>
+  <img src="/static/icon-192.png" alt="" width="88" height="88">
+  <h1>השלט שלי</h1>
+  <label for="password">הסיסמה שהופיעה בהתקנה על המחשב</label>
+  <input id="password" type="password" dir="ltr" autocomplete="current-password" autocapitalize="none" required>
+  <button>כניסה</button>
+  <p id="login-error" role="alert"></p>
+</form>
+
+<main id="app" hidden>
+  <header>
+    <span id="dot"></span><bdi id="name">מתחבר…</bdi>
+    <button id="view">תצוגה: מלא</button>
+    <button id="quality">איכות: רגיל</button>
+    <button id="monitor" hidden></button>
+    <button id="full" aria-label="מסך מלא">⛶</button>
+  </header>
+  <section id="pad">
+    <div id="screen">
+      <canvas id="canvas" width="16" height="9"></canvas>
+      <svg id="cursor" viewBox="0 0 12 19" hidden><path d="M.7.7v14.6l3.4-3.2 2.3 5.4 2.2-.9-2.3-5.3h4.6z" fill="#fff" stroke="#000"/></svg>
+    </div>
+    <p id="hint">אצבע אחת מזיזה את העכבר · טאפ = קליק<br>שתי אצבעות = גלילה · טאפ בשתיים = קליק ימני<br>לחיצה ארוכה = גרירה</p>
+    <p id="status" role="status" hidden></p>
+  </section>
+  <footer>
+    <div class="row keys" dir="ltr">
+      <button data-key="esc">Esc</button><button data-key="tab">Tab</button>
+      <button data-mod="ctrl">Ctrl</button><button data-mod="alt">Alt</button>
+      <button data-mod="shift">Shift</button><button data-mod="win">Win</button>
+      <button data-key="delete">Del</button><button data-key="backspace" aria-label="מחיקה">⌫</button>
+    </div>
+    <div class="row keys" dir="ltr">
+      <button data-key="c" data-with="ctrl">Copy</button><button data-key="v" data-with="ctrl">Paste</button>
+      <button data-key="z" data-with="ctrl">Undo</button><button data-key="tab" data-with="alt">Alt⇥</button>
+      <button data-key="left" aria-label="שמאלה">←</button><button data-key="up" aria-label="למעלה">↑</button>
+      <button data-key="down" aria-label="למטה">↓</button><button data-key="right" aria-label="ימינה">→</button>
+      <button data-key="enter" aria-label="Enter">⏎</button>
+    </div>
+    <div class="row main">
+      <button id="click">קליק</button><button id="drag">גרירה</button>
+      <button id="right">קליק ימני</button><button id="kbd" aria-label="מקלדת">⌨</button>
+    </div>
+  </footer>
+  <textarea id="typing" aria-label="הקלדה למחשב" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" tabindex="-1"></textarea>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
