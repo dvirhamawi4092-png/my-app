@@ -191,6 +191,24 @@ function evaluateHome({ devices = [], internet = null, plan = null, now = Date.n
       });
     }
 
+    // The computer's own cable is connected at 100 instead of 1000: every speed test stops at about 94.
+    const link = internet.link;
+    if (link && !link.wifi && link.mbps && link.mbps < 1000 && plan && plan.down > link.mbps) {
+      items.push({
+        id: 'link-slow', level: 'recommended',
+        title: `המחשב מחובר בכבל במהירות ${link.mbps} בלבד, במקום 1000`,
+        what: `כרטיס הרשת של המחשב${link.desc ? ` (${link.desc})` : ''} התחבר לנתב ב-${link.mbps} מגה. לכן בדיקת המהירות לא תעלה על כ-${Math.round(link.mbps * 0.94)} מגה, למרות שהחבילה היא ${plan.down}.`,
+        why: 'זה לא האינטרנט ולא הספק: החיבור בין המחשב לנתב איטי. בדרך כלל הסיבה היא כבל פגום, תקע רופף או שקע בעייתי, ולפעמים הכרטיס פשוט "נתקע" על 100.',
+        steps: [
+          'במחשב: ⊞ + R ← הקלד ncpa.cpl ← Enter ← לחצן ימני על Ethernet ← "השבת", חכה 5 שניות ← לחצן ימני ← "הפעל".',
+          'אם זה לא עזר: הוצא את הכבל מהמחשב ומהנתב (או מהדקו) והכנס חזק עד "קליק". נסה גם שקע אחר בנתב.',
+          'אם עדיין 100: החלף את הכבל בכבל רשת Cat6 (כ-20–30 ₪). חוט אחד פגום בכבל מספיק כדי להוריד ל-100.',
+          'אחרי כל שלב לחץ "בדוק שוב". כשהחיבור חוזר ל-1000, ההודעה הזו תיעלם.',
+        ],
+        actions: [{ action: 'recheck-link', label: 'בדוק שוב' }, { action: 'speedtest', label: 'בדוק מהירות עכשיו' }],
+      });
+    }
+
     if (!plan && (internet.checks24 || 0) > 0) {
       items.push({
         id: 'plan-missing', level: 'info',

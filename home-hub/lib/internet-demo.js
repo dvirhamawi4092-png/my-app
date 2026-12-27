@@ -46,6 +46,12 @@ const fakeTelegram = {
   async getMe(token) { if (!TOKEN_RE.test(token || '')) throw new TelegramError('זה לא נראה כמו טוקן של בוט. הוא נראה בערך כך: 1234567890:AAH…', 'bad-token'); return { name: 'מרכז הבית', username: 'my_home_hub_bot' }; },
   async findChat() { return { chatId: 1, name: 'דנה' }; },
   async send(token, chatId, text) { fakeTelegram.sent.push(text); },
+  async setCommands() {},
+  inbox: [],
+  async updates(token, offset) {
+    await new Promise((r) => setTimeout(r, 300));
+    return fakeTelegram.inbox.filter((u) => u.update_id >= offset);
+  },
 };
 
 module.exports = { probe, seed, speedtest, fakeTelegram };

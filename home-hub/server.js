@@ -147,6 +147,18 @@ setInterval(() => {
   runSpeedtest('auto');
 }, 5 * 60000).unref();
 
+// ---------- this computer's own link speed (cable 100 / 1000, or Wi-Fi) ----------
+const linkspeed = require('./lib/linkspeed');
+let link = null;
+async function refreshLink() {
+  const list = DEMO ? [{ name: 'Ethernet', desc: 'Demo GbE', up: true, mbps: Number(process.env.HUB_DEMO_LINK) || 1000, wifi: false }] : await linkspeed.adapters();
+  const a = linkspeed.pick(list, (scanState.networks[0] || {}).ifaceName);
+  link = a ? { name: a.name, desc: a.desc, mbps: a.mbps, wifi: a.wifi, at: Date.now() } : null;
+  return link;
+}
+refreshLink();
+setInterval(refreshLink, 2 * 60000).unref();
+
 function internetState() {
   const sum = internet.summary();
   const lastSpeed = sum.speedtests[0] || null;
@@ -158,7 +170,8 @@ function internetState() {
     plan: settings.data.plan,
     speedIntervalHours: settings.data.speedIntervalHours,
     cgnat: cgnatStatus({ wanIp: scan && scan.upnp ? scan.upnp.externalIp : null, publicIp: lastSpeed ? lastSpeed.publicIp : null, hop2: scan ? scan.hop2 : null }),
-    connection: net0.ifaceName ? (/wi-?fi|wlan|wireless|אלחוט/i.test(net0.ifaceName) ? 'wifi' : 'wired') : null,
+    connection: link ? (link.wifi ? 'wifi' : 'wired') : net0.ifaceName ? (/wi-?fi|wlan|wireless|אלחוט/i.test(net0.ifaceName) ? 'wifi' : 'wired') : null,
+    link,
   };
 }
 let lastScanCache = { at: 0, data: null };
@@ -180,7 +193,7 @@ function todoAll() {
     doubleNat: scanState.doubleNat || (scan && scan.doubleNat) || null,
     upnp: scan && scan.upnp,
     network: scanState.networks[0] || (scan && scan.network) || null,
-    internet: { ...internet.summary(), connection: internetState().connection },
+    internet: { ...internet.summary(), connection: internetState().connection, link },
     plan: settings.data.plan,
     now: Date.now(),
   });
@@ -239,6 +252,10 @@ async function fix(body) {
     const started = !scanState.running;
     if (started) runScan('recheck').then(scheduleScans);
     return { ok: true, message: started ? 'בודק שוב… התוצאה תתעדכן כאן בעוד כדקה.' : 'כבר יש סריקה שרצה עכשיו.' };
+  }
+  if (action === 'recheck-link') {
+    const l = await refreshLink();
+    return { ok: true, message: !l ? 'לא הצלחתי לקרוא את מהירות החיבור' : l.wifi ? 'המחשב מחובר עכשיו ב-Wi-Fi' : `החיבור עכשיו: ${l.mbps} מגה${l.mbps >= 1000 ? ' ✅' : ''}` };
   }
   if (action === 'speedtest') {
     const started = !speed.running;
@@ -391,6 +408,7 @@ function telegramState() {
     chatName: c ? c.chatName : null,
     prefs: notifier.prefs,
     lastError: notifier.lastError,
+    botError: bot.lastError ? `הבוט לא מצליח לקבל הודעות כרגע: ${bot.lastError}` : null,
     waiting: notifier.pending.length,
   };
 }
@@ -413,7 +431,7 @@ async function telegramApi(body) {
       c.chatId = chat.chatId;
       c.chatName = chat.name;
       settings.saveNow();
-      await telegram.send(c.token, c.chatId, '✅ מרכז הבית מחובר!\nמעכשיו תקבל כאן הודעה כשמכשיר חדש מצטרף לרשת הביתית, כשהאינטרנט נופל וחוזר, וכשהמהירות נמוכה מדי.');
+      await telegram.send(c.token, c.chatId, '✅ מרכז הבית מחובר!\nמעכשיו תקבל כאן הודעה כשמכשיר חדש מצטרף לרשת הביתית, כשהאינטרנט נופל וחוזר, וכשהמהירות נמוכה מדי.\n\nאפשר גם לשאול אותי מכל מקום: שלח "מצב", "מהירות", "מי בבית" או "לטיפול".');
       log.info('telegram: chat connected');
       return { ok: true, found: true, chatName: chat.name };
     }
@@ -476,6 +494,13 @@ async function api(req, res, url) {
     return send(res, 202, { started });
   }
   // Home map: rooms and device positions. Putting a device inside a room also sets its room.
+  if (DEMO && req.method === 'POST' && url.pathname === '/api/demo/telegram') {
+    // Demo only: pretend the owner wrote to the bot, and show what the bot sent back.
+    const body = await readJson(req);
+    const ft = require('./lib/internet-demo').fakeTelegram;
+    if (body.text) ft.inbox.push({ update_id: ft.inbox.length + 1, message: { chat: { id: (settings.data.telegram || {}).chatId, type: 'private' }, date: Math.floor(Date.now() / 1000), text: String(body.text) } });
+    return send(res, 200, { ok: true, sent: ft.sent });
+  }
   if (req.method === 'POST' && url.pathname === '/api/map') {
     const body = await readJson(req);
     if (body.action === 'wifi') { floor.addWifi(body.point || {}); return send(res, 200, { ok: true }); }
@@ -588,7 +613,86 @@ function onListening() {
   console.log(`מרכז הבית פועל: http://localhost:${PORT}`);
   runScan('startup').then(scheduleScans);
   internet.start(DEMO ? 10000 : 60000);
+  bot.start();
 }
+
+// ---------- Telegram commands: the owner asks, the hub answers from home ----------
+const { Bot } = require('./lib/bot');
+const LEVEL_ICON = { urgent: '🔴', recommended: '🟠', info: '🔵' };
+const STATUS_HE = { up: '✅ עובד תקין', slow: '🐢 איטי', flaky: '⚠️ לא יציב', down: '❌ לא עובד', unknown: '❔ עוד לא ידוע' };
+const showNames = () => notifier.prefs.names !== false;
+function linkLine() {
+  if (!link) return null;
+  if (link.wifi) return `🔌 המחשב מחובר ב-Wi-Fi${link.mbps ? ` (${Math.round(link.mbps)} מגה)` : ''}. בכבל הבדיקה מדויקת יותר.`;
+  if (!link.mbps) return null;
+  return link.mbps >= 1000 ? '🔌 המחשב מחובר בכבל במהירות מלאה (1000) ✅' : `🔌 המחשב מחובר בכבל במהירות ${link.mbps} בלבד ⚠️ (צריך 1000). שלח "לטיפול" כדי לראות מה עושים.`;
+}
+function speedLine(t) {
+  if (!t) return 'עוד לא נעשתה בדיקת מהירות.';
+  const plan = settings.data.plan && settings.data.plan.down;
+  return `⚡ ${Math.round(t.down)} מגה הורדה, ${Math.round(t.up)} העלאה${t.ping != null ? `, זמן תגובה ${Math.round(t.ping)} אלפיות` : ''}${plan ? ` (${Math.round((t.down / plan) * 100)}% מהחבילה)` : ''}`;
+}
+function presence() {
+  return registry.list().filter((d) => PRESENCE_BOT.has(d.type) && d.named && !d.isSelf);
+}
+const PRESENCE_BOT = new Set(['phone', 'laptop']);
+const botHandlers = {
+  async status() {
+    const sum = internet.summary();
+    const devs = registry.list();
+    const people = presence();
+    const home = people.filter((d) => d.online);
+    const todo = todoState().items;
+    const last = sum.speedtests[0];
+    const lines = [`🏠 מרכז הבית, ${new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`, '',
+      `🌐 אינטרנט: ${STATUS_HE[sum.status] || sum.status}${sum.uptime24 != null ? ` · זמינות ${sum.uptime24}% ב-24 שעות` : ''}`];
+    lines.push(last ? `${speedLine(last)} · נבדק ${new Date(last.t).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}` : speedLine(null));
+    const ll = linkLine(); if (ll) lines.push(ll);
+    lines.push('', `📱 ${devs.filter((d) => d.online).length} מכשירים מחוברים עכשיו (מתוך ${devs.length} מוכרים)`);
+    if (people.length) lines.push(showNames() ? `🏡 בבית: ${home.length ? home.map((d) => d.name).join(', ') : 'אף אחד מהטלפונים'}` : `🏡 בבית: ${home.length} מתוך ${people.length} טלפונים`);
+    lines.push('', todo.length ? `🧰 לטיפול: ${todo.map((i) => `${LEVEL_ICON[i.level] || ''}`).join('')} ${todo.length} דברים. שלח "לטיפול" לפרטים.` : '🧰 אין שום דבר לטיפול 👍');
+    return lines.join('\n');
+  },
+  async who() {
+    const people = presence();
+    if (!people.length) return 'עוד לא נתת שמות לטלפונים. במרכז הבית ← מכשירים, תן לכל טלפון את השם של בעליו, ואז אדע מי בבית.';
+    const home = people.filter((d) => d.online);
+    const away = people.filter((d) => !d.online);
+    if (!showNames()) return `🏡 בבית: ${home.length} מתוך ${people.length} טלפונים.\n(השמות מוסתרים, כי כיבית בהגדרות את "לכלול שמות מכשירים בהודעה".)`;
+    return [`🏡 בבית עכשיו: ${home.length ? home.map((d) => `${d.icon} ${d.name}`).join(', ') : 'אף אחד'}`,
+      away.length ? `👋 לא בבית: ${away.map((d) => `${d.name} (${agoHe(d.lastSeen)})`).join(', ')}` : ''].filter(Boolean).join('\n');
+  },
+  async devices() {
+    const on = registry.list().filter((d) => d.online);
+    if (!showNames()) return `📱 ${on.length} מכשירים מחוברים עכשיו. (השמות מוסתרים לפי ההגדרות.)`;
+    const groups = new Map();
+    for (const d of on) { const k = `${d.icon} ${d.typeHe || ''}`.trim(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(d.name); }
+    return [`📱 ${on.length} מכשירים מחוברים עכשיו:`, ...[...groups].map(([k, names]) => `${k}: ${names.join(', ')}`)].join('\n');
+  },
+  async todo() {
+    const items = todoState().items;
+    if (!items.length) return '🧰 אין שום דבר לטיפול. הכל תקין 👍';
+    return ['🧰 לטיפול:', ...items.slice(0, 10).map((i) => `${LEVEL_ICON[i.level] || '•'} ${i.title}${i.steps && i.steps[0] ? `\n   ← ${i.steps[0]}` : ''}`), '', 'את כל הפרטים והכפתורים תמצא במרכז הבית ← לטיפול.'].join('\n');
+  },
+  async speed(say) {
+    if (speed.running) return '⏳ כבר רצה בדיקת מהירות. אשלח את התוצאה כשהיא תסתיים... (שלח "מהירות" שוב בעוד חצי דקה)';
+    if (internet.summary().status === 'down') return '❌ כרגע אין אינטרנט בבית, אז אי אפשר לבדוק מהירות.';
+    await say('⏳ בודק מהירות מהמחשב בבית... זה לוקח כחצי דקה.');
+    await refreshLink();
+    await runSpeedtest('telegram');
+    if (speed.error) return `❌ ${speed.error}`;
+    const t = internet.summary().speedtests[0];
+    const ll = linkLine();
+    return [speedLine(t), ll].filter(Boolean).join('\n');
+  },
+};
+function agoHe(t) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 60) return `לפני ${m} דק׳`;
+  if (m < 1440) return `לפני ${Math.round(m / 60)} שע׳`;
+  return `לפני ${Math.round(m / 1440)} ימים`;
+}
+const bot = new Bot({ settings, telegram, handlers: botHandlers, log, idleMs: DEMO ? 2000 : 30000 });
 
 // Listen on IPv6 + IPv4 together ('::'), so "localhost" works whichever one Windows tries first.
 // Where IPv6 is turned off, fall back to IPv4 only.

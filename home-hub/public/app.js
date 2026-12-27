@@ -255,6 +255,7 @@ function speedCard(n) {
       <div class="sp-m"><span class="mut small">⬇️ הורדה</span><div class="sp-big">${mbps(last.down)}<small> מגה</small></div>${p != null ? `<div class="bar"><i class="${pctCls(p)}" style="width:${Math.min(100, p)}%"></i></div><span class="small ${pctCls(p)}t">${p}% מ-${plan} שהספק מבטיח</span>` : ''}</div>
       <div class="sp-m"><span class="mut small">⬆️ העלאה</span><div class="sp-big sm">${mbps(last.up)}<small> מגה</small></div>${pu != null ? `<span class="small ${pctCls(pu)}t">${pu}% מ-${n.plan.up}</span>` : ''}</div>
       <div class="sp-m"><span class="mut small">⏱️ זמן תגובה</span><div class="sp-big sm">${last.ping != null ? Math.round(last.ping) : '—'}<small> אלפיות שנייה</small></div></div></div>
+      ${linkRow(n)}
       <p class="mut small">נבדק ${dayTime(last.t)}${last.auto ? ' (אוטומטית)' : ''} · ${last.method === 'ookla' ? `Speedtest של Ookla${last.server ? `, שרת ${esc(last.server)}` : ''}` : `Cloudflare${last.server ? `, ${esc(last.server.replace('Cloudflare ', ''))}` : ''}`}</p>
       ${speedAdvice(n, last, p)}`;
   } else body = '<p class="mut">עוד לא נבדקה מהירות. לחץ "בדוק מהירות עכשיו". הבדיקה לוקחת בערך 20 שניות.</p>';
@@ -262,8 +263,17 @@ function speedCard(n) {
     ${sp.error ? `<p class="lv-bad">${esc(sp.error)}</p>` : ''}${body}</div>`;
 }
 
+function linkRow(n) {
+  const l = n.link;
+  if (!l || (!l.wifi && !l.mbps)) return '';
+  if (l.wifi) return `<p class="small link-row">🔌 המחשב מחובר ב-<b>Wi-Fi</b>${l.mbps ? ` (${Math.round(l.mbps)} מגה)` : ''}</p>`;
+  const ok = l.mbps >= 1000;
+  return `<p class="small link-row ${ok ? 'lv-good' : 'lv-warn'}">🔌 המחשב מחובר בכבל במהירות <b class="ltr">${l.mbps >= 1000 ? `${l.mbps / 1000} Gbps` : `${l.mbps} Mbps`}</b>${ok ? ' ✅' : ' ⚠️ (צריך 1000. ראה ב"לטיפול" מה עושים)'}</p>`;
+}
+
 function speedAdvice(n, last, p) {
   const tips = [];
+  if (n.link && !n.link.wifi && n.link.mbps && n.link.mbps < 1000) tips.push(`החיבור בכבל בין המחשב לנתב הוא רק ${n.link.mbps} מגה, ולכן הבדיקה לא יכולה לעלות על כ-${Math.round(n.link.mbps * 0.94)}. זה לא האינטרנט: בדרך כלל זה כבל פגום או תקע רופף. במסך "לטיפול" יש את השלבים לתיקון.`);
   if (n.connection === 'wifi') tips.push('המחשב הזה מחובר ב-Wi-Fi, ולכן הבדיקה מודדת גם את ה-Wi-Fi. כדי לבדוק את החבילה עצמה, חבר את המחשב לנתב בכבל.');
   if (p != null && p < 50) tips.push('המהירות נמוכה מחצי ממה שמשלמים עליו. כדאי לבדוק שוב בכבל, בשעה שקטה. אם זה חוזר כמה פעמים, אפשר לפנות לספק עם התוצאות מהיסטוריית הבדיקות למטה.');
   if (last.method !== 'ookla') tips.push('לבדיקה מדויקת יותר, כמו באתר speedtest.net: פתח PowerShell, כתוב <code>winget install Ookla.Speedtest.CLI</code> ולחץ Enter. מרכז הבית ימצא אותו לבד בבדיקה הבאה. (כשמרכז הבית מריץ את הבדיקה של Ookla, הוא מאשר את תנאי השימוש שלה בשמך.)');
@@ -692,6 +702,7 @@ const PREFS = [
   ['speedLow', 'המהירות נמוכה מחצי מהחבילה', 'רק בבדיקה האוטומטית'],
   ['presence', 'מישהו הגיע הביתה או יצא', 'רק לטלפונים שנתת להם שם'],
   ['names', 'לכלול שמות מכשירים בהודעה', 'בלי זה ההודעה כללית, למשל "מכשיר חדש הצטרף"'],
+  ['commands', 'לענות לשאלות שלי בטלגרם', 'שלח לבוט "מצב", "מהירות", "מי בבית" או "לטיפול", מכל מקום, ותקבל תשובה מהבית'],
 ];
 
 function telegramCard() {
@@ -727,6 +738,7 @@ function telegramCard() {
     ${t.lastError ? `<div class="hint warn">⚠️ השליחה האחרונה נכשלה: ${esc(t.lastError)}${t.waiting ? ` (${t.waiting} הודעות ממתינות וישלחו כשיהיה חיבור)` : ''}</div>` : ''}
     <h3 class="sub">על מה לשלוח הודעה?</h3>
     <div class="prefs">${PREFS.map(([k, he, sub]) => `<label class="pref"><input type="checkbox" data-pref="${k}" ${t.prefs[k] ? 'checked' : ''}><span><b>${he}</b><small class="mut">${sub}</small></span></label>`).join('')}</div>
+    ${t.prefs.commands ? `<div class="hint"><b>💬 אפשר גם לשאול את הבוט, מכל מקום:</b> שלח לו <b>מצב</b>, <b>מהירות</b>, <b>מי בבית</b>, <b>מכשירים</b> או <b>לטיפול</b>, והוא יענה מהבית תוך כמה שניות. הוא עונה רק לך${t.chatName ? ` (${esc(t.chatName)})` : ''}, ולא לאף אחד אחר.${t.botError ? `<br>⚠️ ${esc(t.botError)}` : ''}</div>` : ''}
     <div class="row-btns"><button class="btn" data-act="tg-test" ${ui.busy ? 'disabled' : ''}>🔔 שלח הודעת בדיקה</button><button class="btn danger" data-act="tg-disconnect">נתק את טלגרם</button></div></div>`;
 }
 

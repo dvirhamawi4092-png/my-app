@@ -1,7 +1,7 @@
 'use strict';
 // Decides which events become a Telegram message, groups bursts into one message,
 // and keeps messages that could not be sent (no internet) to send them later.
-const DEFAULT_PREFS = { urgent: true, newDevice: true, internet: true, speedLow: true, presence: false, names: true };
+const DEFAULT_PREFS = { urgent: true, newDevice: true, internet: true, speedLow: true, presence: false, names: true, commands: true };
 const MAX_QUEUE = 30;
 const MAX_PER_HOUR = 30;
 

@@ -53,6 +53,13 @@ function client({ base = 'https://api.telegram.org' } = {}) {
       }
       return null;
     },
+    /** New messages sent to the bot (long polling: waits up to timeoutSec for one). */
+    async updates(token, offset, timeoutSec = 50) {
+      return call(base, token, 'getUpdates', { offset, timeout: timeoutSec, allowed_updates: ['message'] }, (timeoutSec + 15) * 1000);
+    },
+    async setCommands(token, commands) {
+      await call(base, token, 'setMyCommands', { commands });
+    },
     async send(token, chatId, text) {
       await call(base, token, 'sendMessage', { chat_id: chatId, text, disable_web_page_preview: true });
     },
