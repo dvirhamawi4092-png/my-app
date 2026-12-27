@@ -83,7 +83,7 @@ function request(url, { method = 'GET', agent, body = null, bodyBytes = 0, onByt
   return new Promise((resolve, reject) => {
     const req = https.request(url, { method, agent, headers: { 'User-Agent': 'HomeHub', ...(bodyBytes ? { 'Content-Type': 'application/octet-stream', 'Content-Length': bodyBytes } : {}) } }, (res) => {
       const t = Date.now();
-      res.on('data', (c) => onBytes(c.length, Date.now()));
+      res.on('data', (c) => { if (res.statusCode < 300) onBytes(c.length, Date.now()); }); // an error page is not speed
       res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, firstByte: t }));
       res.on('error', reject);
     });
@@ -153,11 +153,23 @@ async function runCloudflare(onProgress = () => {}, { base = CF, seconds = 8, sk
     const jitter = sorted.length > 1 ? sorted.slice(1).reduce((s, x, i) => s + Math.abs(x - sorted[i]), 0) / (sorted.length - 1) : 0;
 
     onProgress({ phase: 'download' });
+    // If Cloudflare refuses the big piece (it has changed its limits before), step down to smaller pieces,
+    // so the test still measures instead of showing 0. The refusal code goes into the error for the log.
+    const sizes = [CHUNK, 10e6, 2e6];
+    let size = 0;
+    let refused = null;
     const down = await measure({
       streams, seconds, skip,
-      job: (onBytes, signal) => request(`${base}/__down?bytes=${CHUNK}`, { agent, onBytes, signal }),
+      job: async (onBytes, signal) => {
+        const r = await request(`${base}/__down?bytes=${sizes[size]}`, { agent, onBytes, signal });
+        if (r.status && r.status !== 200) {
+          refused = r.status;
+          if (size < sizes.length - 1) size++;
+          throw new Error(`HTTP ${r.status}`);
+        }
+      },
       onProgress: (mbps) => onProgress({ phase: 'download', mbps }),
-    });
+    }).catch((e) => { throw new Error(`ההורדה מ-Cloudflare נכשלה${refused ? ` (השרת ענה ${refused})` : ''}: ${e.message}`); });
 
     onProgress({ phase: 'upload' });
     const piece = Buffer.alloc(256 * 1024, 7);

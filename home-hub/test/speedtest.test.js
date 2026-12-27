@@ -20,12 +20,13 @@ function makeCert() {
 
 // Each download stream sends 64 KB every 10 ms (~52 Mbps), so 8 streams ≈ 420 Mbps.
 const PIECE = Buffer.alloc(64 * 1024, 1);
-function fakeCloudflare(tls) {
+function fakeCloudflare(tls, { limit = Infinity } = {}) {
   let maxSize = 0;
   const server = https.createServer(tls, (req, res) => {
     const u = new URL(req.url, 'https://x');
     if (u.pathname === '/__down') {
       const bytes = Number(u.searchParams.get('bytes'));
+      if (bytes > limit) { res.writeHead(403, { 'Content-Type': 'text/plain' }); return res.end('too big'); }
       maxSize = Math.max(maxSize, bytes);
       res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': bytes, 'server-timing': 'cfRequestDuration;dur=1', 'cf-meta-ip': '203.0.113.7', 'cf-meta-city': 'Tel Aviv' });
       let sent = 0;
@@ -61,6 +62,21 @@ test('Cloudflare method: parallel streams, ramp-up ignored, 25 MB pieces, sane n
     assert.strictEqual(r.publicIp, '203.0.113.7');
     assert.strictEqual(fake.maxSize(), 25 * 1000 * 1000, 'pieces of 25 MB');
     assert.deepStrictEqual([...phases], ['ping', 'download', 'upload']);
+  } finally {
+    fake.server.closeAllConnections();
+    fake.server.close();
+  }
+});
+
+test('Cloudflare refusing 25 MB pieces: steps down to smaller pieces instead of measuring 0', { timeout: 30000 }, async (t) => {
+  const tls = makeCert();
+  if (!tls) return t.skip('openssl not available');
+  const fake = fakeCloudflare(tls, { limit: 10e6 });
+  await new Promise((r) => fake.server.listen(0, '127.0.0.1', r));
+  const base = `https://127.0.0.1:${fake.server.address().port}`;
+  try {
+    const r = await runCloudflare(() => {}, { base, seconds: 4, skip: 1 });
+    assert.ok(r.down > 250, `download measured despite the refusal, got ${r.down}`);
   } finally {
     fake.server.closeAllConnections();
     fake.server.close();
