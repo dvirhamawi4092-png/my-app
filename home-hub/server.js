@@ -150,10 +150,12 @@ setInterval(() => {
 // ---------- this computer's own link speed (cable 100 / 1000, or Wi-Fi) ----------
 const linkspeed = require('./lib/linkspeed');
 let link = null;
+const linkWatch = new (require('./lib/linkwatch').LinkWatch)({ settings, notify: (ev) => notifier.onEvent(ev), addEvent: (e) => events.add(e) });
 async function refreshLink() {
-  const list = DEMO ? [{ name: 'Ethernet', desc: 'Demo GbE', up: true, mbps: Number(process.env.HUB_DEMO_LINK) || 1000, wifi: false }] : await linkspeed.adapters();
+  const list = DEMO ? [{ name: 'Ethernet', desc: 'Demo GbE', up: true, mbps: refreshLink.demoMbps || Number(process.env.HUB_DEMO_LINK) || 1000, wifi: false }] : await linkspeed.adapters();
   const a = linkspeed.pick(list, (scanState.networks[0] || {}).ifaceName);
   link = a ? { name: a.name, desc: a.desc, mbps: a.mbps, wifi: a.wifi, at: Date.now() } : null;
+  try { linkWatch.check(link); } catch (e) { log.warn('link watch', e.message); }
   return link;
 }
 refreshLink();
@@ -499,6 +501,7 @@ async function api(req, res, url) {
     const body = await readJson(req);
     const ft = require('./lib/internet-demo').fakeTelegram;
     if (body.text) ft.inbox.push({ update_id: ft.inbox.length + 1, message: { chat: { id: (settings.data.telegram || {}).chatId, type: 'private' }, date: Math.floor(Date.now() / 1000), text: String(body.text) } });
+    if (body.linkMbps) { refreshLink.demoMbps = Number(body.linkMbps); await refreshLink(); }
     return send(res, 200, { ok: true, sent: ft.sent });
   }
   if (req.method === 'POST' && url.pathname === '/api/map') {

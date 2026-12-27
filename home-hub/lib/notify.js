@@ -1,7 +1,7 @@
 'use strict';
 // Decides which events become a Telegram message, groups bursts into one message,
 // and keeps messages that could not be sent (no internet) to send them later.
-const DEFAULT_PREFS = { urgent: true, newDevice: true, internet: true, speedLow: true, presence: false, names: true, commands: true };
+const DEFAULT_PREFS = { urgent: true, newDevice: true, internet: true, speedLow: true, presence: false, names: true, commands: true, link: true };
 const MAX_QUEUE = 30;
 const MAX_PER_HOUR = 30;
 
@@ -51,6 +51,12 @@ class Notifier {
       case 'urgent':
         if (!p.urgent) return null;
         return `🔴 נמצאה בעיה דחופה ברשת הביתית: ${ev.title}.\nפתח את מרכז הבית ← לטיפול, ושם כתוב מה עושים.`;
+      case 'link-slow':
+        if (!p.link) return null;
+        return `🔌 החיבור בכבל של המחשב ירד ל-${ev.mbps} מגה, במקום 1000.\nלכן כל בדיקת מהירות תיעצר על כ-${Math.round(ev.mbps * 0.94)} מגה. זה לא האינטרנט, זה החיבור בין המחשב לנתב.\nמה עושים: שלח "לטיפול" לשלבים. הכי מהיר: ⊞ + R ← ncpa.cpl ← לחצן ימני על Ethernet ← השבת ואז הפעל.`;
+      case 'link-ok':
+        if (!p.link) return null;
+        return `✅ החיבור בכבל של המחשב חזר ל-${ev.mbps >= 1000 ? '1000' : ev.mbps} מגה${ev.sinceMs ? `, אחרי ${dur(ev.sinceMs)}` : ''}.`;
       case 'arrived':
       case 'left':
         if (!p.presence || !ev.name) return null;
@@ -93,6 +99,15 @@ class Notifier {
   }
 
   stop() { clearInterval(this.retry); clearTimeout(this.timer); }
+}
+
+function dur(ms) {
+  const m = Math.round(ms / 60000);
+  if (m < 1) return "פחות מדקה";
+  if (m === 1) return "דקה";
+  if (m < 60) return `${m} דקות`;
+  if (m < 1440) return `${Math.round(m / 60)} שעות`;
+  return `${Math.round(m / 1440)} ימים`;
 }
 
 function hhmm(t) {
