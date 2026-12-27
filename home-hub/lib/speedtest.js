@@ -185,8 +185,11 @@ async function speedtest({ onProgress = () => {}, prefer = 'auto', cloudflare = 
   const exe = prefer === 'cloudflare' ? null : await findOokla().catch(() => null);
   if (exe) {
     try { r = await runOokla(exe, onProgress); } catch (e) { ooklaError = e.message; }
+    // A result of ~0 while the internet works is a failed measurement, not a speed: try Cloudflare instead.
+    if (r && !(r.down >= 1)) { ooklaError = `Ookla החזיר ${r.down} מגה`; r = null; }
   }
   if (!r) r = await runCloudflare(onProgress, cloudflare);
+  if (!(r.down >= 1)) throw new Error('הבדיקה לא הצליחה למדוד מהירות (יצא כמעט 0). זו תקלה במדידה, לא באינטרנט. נסה שוב בעוד דקה.');
   return { t, durationMs: Date.now() - t, ooklaAvailable: !!exe, ooklaError, ...r };
 }
 

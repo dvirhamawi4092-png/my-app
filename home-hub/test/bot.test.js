@@ -82,3 +82,14 @@ test('a cable stuck at 100 becomes a "to handle" item, 1000 does not', () => {
   assert.ok(!evaluateHome({ internet: { ...base, link: { mbps: 300, wifi: true } }, plan, now: NOW }).some((i) => i.id === 'link-slow'));
   assert.ok(!evaluateHome({ internet: { ...base, link: { mbps: 100, wifi: false } }, plan: { down: 100 }, now: NOW }).some((i) => i.id === 'link-slow'));
 });
+
+test('a speed test that measures ~0 is not recorded as a speed', async () => {
+  const { speedtest } = require('../lib/speedtest');
+  const http = require('https');
+  // Cloudflare stand-in that answers but sends no bytes for the download.
+  const orig = http.request;
+  http.request = (url, opts, cb) => { const { EventEmitter } = require('events'); const req = new EventEmitter(); req.write = () => true; req.end = () => setImmediate(() => { const res = new EventEmitter(); res.statusCode = 200; res.headers = {}; cb(res); setImmediate(() => res.emit('end')); }); req.destroy = () => {}; return req; };
+  try {
+    await assert.rejects(speedtest({ prefer: 'cloudflare', cloudflare: { seconds: 1, skip: 0, streams: 1 } }), /0|נתונים/);
+  } finally { http.request = orig; }
+});
